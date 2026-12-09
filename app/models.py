@@ -64,6 +64,20 @@ class UserPasskey(db.Model):
     credential_id = db.Column(db.String(1024), nullable=False, unique=True)
     credential_public_key = db.Column(db.Text, nullable=False)
     sign_count = db.Column(db.Integer, nullable=False, default=0)
+    auth_method = db.Column(db.String(30), nullable=False, default="fingerprint")  # face_id, fingerprint
+    label = db.Column(db.String(80), nullable=False, default="Fingerprint")
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+
+class PasswordResetToken(db.Model):
+    """Single-use, short-lived password reset token."""
+    __tablename__ = "password_reset_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    used_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
 
