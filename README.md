@@ -79,9 +79,8 @@ This repository includes a Render Blueprint ([render.yaml](render.yaml)), Gunico
      - `MEDIVAULT_DEMO_MODE=false`
      - `MEDIVAULT_AUTO_SEED=false`
      - `APP_TIMEZONE=Asia/Kolkata`
-     - `ADMIN_SETUP_EMAIL=<email for the first administrator>`
-     - `ADMIN_SETUP_TOKEN=<random secret of at least 32 characters>`
-4. Open the Admin sign-in page. While no administrator exists, it shows **Create the first Admin account**. Enter the configured email, setup token, and a new password (at least 12 characters). The setup page closes automatically after the first administrator is created. Remove `ADMIN_SETUP_EMAIL` and `ADMIN_SETUP_TOKEN` from the Render environment afterward.
+     - `ADMIN_SETUP_TOKEN=<random invitation code of at least 32 characters>`
+4. Open the Admin sign-in page. While `ADMIN_SETUP_TOKEN` is configured, it shows **Create an Admin account**. Share the code only with people you intend to grant administrator access. Each person signs up with their own email and password (at least 12 characters). Remove `ADMIN_SETUP_TOKEN` from Render when you want to close Admin signup.
 
    On a paid Render plan, you can instead create the administrator in the Shell:
    ```bash
