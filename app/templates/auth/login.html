@@ -107,6 +107,11 @@
         New to MediVault?
         <a href="{{ url_for('auth.register') }}" class="fw-semibold text-mv-primary text-decoration-none">Create a Patient or Doctor Account</a>
       </div>
+      {% elif admin_setup_available %}
+      <div class="mt-4 text-center small">
+        First time setting up MediVault?
+        <a href="{{ url_for('auth.admin_setup') }}" class="fw-semibold text-mv-primary text-decoration-none">Create the first Admin account</a>
+      </div>
       {% endif %}
     </div>
   </div>

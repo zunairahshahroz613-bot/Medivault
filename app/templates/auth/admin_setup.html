@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Create First Admin · MediVault{% endblock %}
+
+{% block auth_content %}
+<div class="mv-auth-bg">
+  <div class="mv-auth-card p-4 p-md-5 mx-auto" style="max-width: 620px;">
+    <div class="mb-4">
+      <span class="badge bg-primary-subtle text-primary mb-2">One-time setup</span>
+      <h1 class="h3 fw-bold">Create the first Admin account</h1>
+      <p class="text-muted small mb-0">This page closes after the first Admin is created. Use the setup code configured by the MediVault operator.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ 'danger' if category == 'error' else category }} py-2 small" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.admin_setup') }}" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="mb-3">
+        <label for="full_name" class="form-label fw-semibold small">{{ form.full_name.label.text }}</label>
+        {{ form.full_name(class="form-control", id="full_name", autocomplete="name") }}
+        {% for err in form.full_name.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-3">
+        <label for="email" class="form-label fw-semibold small">{{ form.email.label.text }}</label>
+        {{ form.email(class="form-control", id="email", autocomplete="username") }}
+        {% for err in form.email.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-3">
+        <label for="setup_code" class="form-label fw-semibold small">{{ form.setup_code.label.text }}</label>
+        {{ form.setup_code(class="form-control", id="setup_code", autocomplete="off") }}
+        <div class="form-text">This code is separate from your Admin password.</div>
+        {% for err in form.setup_code.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-3">
+        <label for="password" class="form-label fw-semibold small">{{ form.password.label.text }}</label>
+        {{ form.password(class="form-control", id="password", autocomplete="new-password") }}
+        {% for err in form.password.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-4">
+        <label for="confirm_password" class="form-label fw-semibold small">{{ form.confirm_password.label.text }}</label>
+        {{ form.confirm_password(class="form-control", id="confirm_password", autocomplete="new-password") }}
+        {% for err in form.confirm_password.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+      </div>
+      <button type="submit" class="btn btn-mv-primary w-100 py-2">Create First Admin Account</button>
+    </form>
+
+    <div class="mt-4 text-center small">
+      <a href="{{ url_for('auth.login', portal='admin') }}" class="fw-semibold text-mv-primary text-decoration-none">Back to Admin sign in</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
