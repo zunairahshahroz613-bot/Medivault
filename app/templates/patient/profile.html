@@ -1,0 +1,50 @@
+{% extends "patient/layout.html" %}
+{% block title %}My Profile · MediVault{% endblock %}
+{% block page_heading %}My Profile{% endblock %}
+{% block page_subheading %}Personal demographics &amp; registered contact information{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Identity &amp; Clinical Baseline</h2>
+      <div class="mb-3">
+        <div class="small text-muted">Assigned Patient ID</div>
+        <span class="mv-id-badge fs-6">{{ patient.patient_uid }}</span>
+      </div>
+      <dl class="row small mb-0 g-2">
+        <dt class="col-5 text-muted">Full Name</dt><dd class="col-7 fw-semibold">{{ current_user.full_name }}</dd>
+        <dt class="col-5 text-muted">Email</dt><dd class="col-7">{{ current_user.email }}</dd>
+        <dt class="col-5 text-muted">Date of Birth</dt><dd class="col-7">{{ patient.date_of_birth or 'Not provided' }}</dd>
+        <dt class="col-5 text-muted">Gender</dt><dd class="col-7">{{ patient.gender }}</dd>
+        <dt class="col-5 text-muted">Blood Group</dt><dd class="col-7">{{ patient.blood_group }}</dd>
+        <dt class="col-5 text-muted">Assigned Doctor</dt><dd class="col-7">{{ assigned_doctor.user.full_name if assigned_doctor else 'Assigned on consultation' }}</dd>
+        <dt class="col-5 text-muted">Allergies</dt><dd class="col-7 text-danger fw-semibold">{{ patient.allergies }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-1">Registered Contact Information</h2>
+      <p class="small text-muted mb-3">You may update your contact details below. Clinical records and Patient ID are managed by healthcare staff.</p>
+      <form method="POST" action="{{ url_for('patient.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Contact Phone *</label>
+          <input type="text" name="phone" class="form-control" required value="{{ patient.phone }}" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Address</label>
+          <input type="text" name="address" class="form-control" value="{{ patient.address }}" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Emergency Contact</label>
+          <input type="text" name="emergency_contact" class="form-control" value="{{ patient.emergency_contact }}" />
+        </div>
+        <button type="submit" class="btn btn-mv-primary">Save Contact Details</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

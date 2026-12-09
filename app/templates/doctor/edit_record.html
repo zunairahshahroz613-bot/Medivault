@@ -1,0 +1,42 @@
+{% extends "doctor/layout.html" %}
+{% block title %}Edit Medical Record · MediVault{% endblock %}
+{% block page_heading %}Edit Medical Record{% endblock %}
+{% block page_subheading %}Patient: {{ patient.user.full_name }} ({{ patient.patient_uid }}) · Modification Audited{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4" style="max-width: 780px;">
+  <form method="POST" action="{{ url_for('doctor.edit_medical_record', record_id=record.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold">Diagnosis *</label>
+        <input type="text" name="diagnosis" class="form-control" required value="{{ record.diagnosis }}" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Consultation Date *</label>
+        <input type="date" name="consultation_date" class="form-control" required value="{{ record.consultation_date }}" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Symptoms</label>
+        <textarea name="symptoms" class="form-control" rows="3">{{ record.symptoms }}</textarea>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Clinical Observations</label>
+        <textarea name="clinical_observations" class="form-control" rows="3">{{ record.clinical_observations }}</textarea>
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Treatment</label>
+        <textarea name="treatment" class="form-control" rows="2">{{ record.treatment }}</textarea>
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Consultation Notes</label>
+        <textarea name="consultation_notes" class="form-control" rows="2">{{ record.consultation_notes }}</textarea>
+      </div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+      <button type="submit" class="btn btn-mv-primary">Update Record</button>
+      <a href="{{ url_for('doctor.patient_detail', patient_id=patient.id) }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

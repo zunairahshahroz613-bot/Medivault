@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% set hide_shell = True %}
+{% block title %}Pending Approval · MediVault{% endblock %}
+{% block auth_content %}
+<div class="mv-auth-bg">
+  <div class="mv-card p-4 p-md-5 text-center" style="max-width: 560px;">
+    <div class="display-4 text-warning mb-3"><i class="bi bi-hourglass-split"></i></div>
+    <span class="badge bg-warning-subtle text-warning-emphasis px-3 py-2 mb-2">PENDING ADMINISTRATOR APPROVAL</span>
+    <h1 class="h4 fw-bold mt-2">Physician Verification In Progress</h1>
+    <p class="text-muted">
+      Welcome, <strong>{{ current_user.full_name }}</strong>. Your doctor registration
+      {% if doctor %}(Reg. <code>{{ doctor.medical_reg_number }}</code> · {{ doctor.specialization }}){% endif %}
+      is awaiting verification by a MediVault Administrator.
+    </p>
+    <div class="alert alert-light border text-start small">
+      <i class="bi bi-shield-check text-mv-primary me-1"></i>
+      For patient privacy compliance, clinical dashboards and patient directories remain locked until approval is granted.
+    </div>
+    <form method="POST" action="{{ url_for('auth.logout') }}" class="mt-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-outline-secondary" data-no-loading="1">Sign Out</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

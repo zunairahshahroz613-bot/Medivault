@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block sidebar_links %}
+  <a class="nav-link {{ 'active' if request.endpoint == 'doctor.dashboard' }}" href="{{ url_for('doctor.dashboard') }}">
+    <i class="bi bi-speedometer2"></i> Dashboard
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint in ['doctor.patients', 'doctor.patient_detail'] }}" href="{{ url_for('doctor.patients') }}">
+    <i class="bi bi-people"></i> Patient Directory
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint in ['doctor.consultations', 'doctor.edit_medical_record'] }}" href="{{ url_for('doctor.consultations') }}">
+    <i class="bi bi-journal-medical"></i> Patient Consultations
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint in ['doctor.prescriptions_list', 'doctor.edit_prescription'] }}" href="{{ url_for('doctor.prescriptions_list') }}">
+    <i class="bi bi-capsule"></i> Prescriptions
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'doctor.appointments' }}" href="{{ url_for('doctor.appointments') }}">
+    <i class="bi bi-calendar-week"></i> Appointments
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'doctor.duty_schedule' }}" href="{{ url_for('doctor.duty_schedule') }}">
+    <i class="bi bi-clock-history"></i> My Duty Schedule
+  </a>
+{% endblock %}

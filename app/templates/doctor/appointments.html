@@ -1,0 +1,169 @@
+{% extends "doctor/layout.html" %}
+{% block title %}Appointments · MediVault{% endblock %}
+{% block page_heading %}Clinical Appointments{% endblock %}
+{% block page_subheading %}Accept or reject requests, review patient charts, and manage visit completion{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Schedule Visit Within Your Shift</h2>
+      <form method="POST" action="{{ url_for('doctor.appointments') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Patient *</label>
+          <select name="patient_id" class="form-select" required>
+            {% for p in patients %}
+            <option value="{{ p.id }}">{{ p.patient_uid }} · {{ p.user.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Date *</label>
+          <input type="date" name="appointment_date" id="doc-appt-date" class="form-control" min="{{ today_str }}" value="{{ today_str }}" required />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Available Shift Slot ({{ tz_label }}) *</label>
+          <select name="appointment_time" id="doc-appt-slot" class="form-select" required>
+            {% if initial_slots %}
+              {% for s in initial_slots %}
+              <option value="{{ s.time }}">{{ s.label }} ({{ s.shift_type }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="">No remaining shift slots today — pick another date</option>
+            {% endif %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Visit Type</label>
+          <select name="visit_type" class="form-select">
+            <option value="In-Person">In-Person</option>
+            <option value="Telehealth">Telehealth</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Reason *</label>
+          <input type="text" name="reason" class="form-control" required placeholder="Follow-up consultation" />
+        </div>
+        <button type="submit" class="btn btn-mv-primary w-100">Confirm Appointment</button>
+      </form>
+      <div class="mt-3 pt-3 border-top small">
+        Need to block a break or view your assigned shifts?
+        <a href="{{ url_for('doctor.duty_schedule') }}" class="fw-semibold text-decoration-none">Manage Availability →</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8 d-grid gap-4">
+    <!-- Today's Appointments -->
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Today's Appointments ({{ todays_appointments|length }})</h2>
+      {% if todays_appointments %}
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Time ({{ tz_abbr }})</th><th>Patient</th><th>Reason</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for appt in todays_appointments %}
+            <tr>
+              <td class="small font-monospace text-nowrap">{{ format_hhmm_12h(appt.appointment_time, True) }}</td>
+              <td>
+                <a href="{{ url_for('doctor.patient_detail', patient_id=appt.patient_id) }}" class="fw-semibold text-decoration-none">{{ appt.patient.user.full_name }}</a>
+                <div><span class="mv-id-badge">{{ appt.patient.patient_uid }}</span></div>
+              </td>
+              <td class="small">{{ appt.reason }}</td>
+              <td><span class="badge bg-info-subtle text-dark">{{ appt.status }}</span></td>
+              <td class="text-end">
+                <div class="d-flex flex-wrap gap-1 justify-content-end">
+                  {% if appt.status == 'Scheduled' %}
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Confirmed" />
+                    <button type="submit" class="btn btn-success btn-sm">Accept</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Rejected" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                  </form>
+                  {% endif %}
+                  {% if appt.status in ['Scheduled', 'Confirmed'] %}
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Completed" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Complete</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Cancelled" />
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Cancel</button>
+                  </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-3 text-muted small">No appointments scheduled for today.</div>
+      {% endif %}
+    </div>
+
+    <!-- All Upcoming Appointments -->
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Upcoming Appointments ({{ upcoming_appointments|length }})</h2>
+      {% if upcoming_appointments %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Date &amp; Time ({{ tz_abbr }})</th><th>Patient</th><th>Reason</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for appt in upcoming_appointments %}
+            <tr>
+              <td class="small text-nowrap"><strong>{{ appt.appointment_date }}</strong><br><span class="font-monospace text-muted">{{ format_hhmm_12h(appt.appointment_time, True) }}</span></td>
+              <td>
+                <a href="{{ url_for('doctor.patient_detail', patient_id=appt.patient_id) }}" class="fw-semibold text-decoration-none">
+                  {{ appt.patient.user.full_name }}
+                </a>
+                <div><span class="mv-id-badge">{{ appt.patient.patient_uid }}</span></div>
+              </td>
+              <td class="small">{{ appt.reason }}</td>
+              <td><span class="badge bg-{{ 'success' if appt.status == 'Confirmed' else 'warning' }}-subtle text-dark">{{ appt.status }}</span></td>
+              <td class="text-end">
+                <div class="d-flex flex-wrap gap-1 justify-content-end">
+                  {% if appt.status == 'Scheduled' %}
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Confirmed" />
+                    <button type="submit" class="btn btn-success btn-sm">Accept</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Rejected" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                  </form>
+                  {% endif %}
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Completed" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Complete</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('doctor.update_appointment_status', appt_id=appt.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="status" value="Cancelled" />
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Cancel</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-3 text-muted small">No upcoming appointments found.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

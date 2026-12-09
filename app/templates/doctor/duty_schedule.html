@@ -1,0 +1,162 @@
+{% extends "doctor/layout.html" %}
+{% block title %}My Duty Schedule · MediVault{% endblock %}
+{% block page_heading %}My Duty Schedule &amp; Availability{% endblock %}
+{% block page_subheading %}Assigned Department: {{ doctor.department }} · Current Status: {{ duty_info.status_label }}{% endblock %}
+
+{% block content %}
+<!-- Today's Shift Highlight -->
+<div class="mv-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <div class="small text-muted fw-semibold text-uppercase">Today's Assigned Shift</div>
+      {% if todays_shifts %}
+        {% for s in todays_shifts %}
+        <div class="fs-5 fw-bold mt-1">
+          <span class="mv-shift-pill mv-shift-{{ s.shift_type.lower() }} me-2">{{ s.shift_type }} Shift</span>
+          {{ s.timing }} · <span class="text-mv-primary">{{ s.department }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="fs-6 text-muted mt-1">No active duty shift scheduled for today (or on approved leave).</div>
+      {% endif %}
+    </div>
+    <span class="badge rounded-pill bg-{{ 'success' if duty_info.is_on_duty else 'secondary' }} fs-6 px-3 py-2">
+      {{ duty_info.status_label }}
+    </span>
+  </div>
+</div>
+
+<!-- 7-Day Weekly Duty Schedule -->
+<div class="mv-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">7-Day Weekly Duty Timetable</h2>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Date</th><th>Day</th><th>Assigned Shifts &amp; Timing</th><th>Department</th></tr></thead>
+      <tbody>
+        {% for day in weekly_days %}
+        <tr>
+          <td class="small font-monospace text-nowrap">{{ day.date }}</td>
+          <td class="fw-semibold small">{{ day.weekday }}</td>
+          <td>
+            {% if day.shifts %}
+              {% for s in day.shifts %}
+                <span class="mv-shift-pill mv-shift-{{ s.shift_type.lower() }} me-1">{{ s.shift_type }}: {{ s.timing }}</span>
+              {% endfor %}
+            {% else %}
+              <span class="text-muted small">Off / Leave</span>
+            {% endif %}
+          </td>
+          <td class="small">{{ day.shifts[0].department if day.shifts else doctor.department }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Manage Breaks / Blocked Slots -->
+  <div class="col-lg-6">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Manage Break / Unavailable Slot Windows</h2>
+      <form method="POST" action="{{ url_for('doctor.duty_schedule') }}" class="mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="form_type" value="availability" />
+        <div class="row g-2">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Type</label>
+            <select name="availability_type" class="form-select form-select-sm">
+              <option value="break">Break</option>
+              <option value="blocked">Blocked</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Specific Date</label>
+            <input type="date" name="specific_date" class="form-control form-control-sm" min="{{ today_str }}" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Or Recurring Day</label>
+            <select name="day_of_week" class="form-select form-select-sm">
+              <option value="">— Date Only —</option>
+              {% for wd in weekdays %}<option value="{{ wd }}">{{ wd }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Start Time *</label>
+            <input type="time" name="start_time" class="form-control form-control-sm" value="12:30" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">End Time *</label>
+            <input type="time" name="end_time" class="form-control form-control-sm" value="13:00" required />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Notes</label>
+            <input type="text" name="notes" class="form-control form-control-sm" placeholder="Ward rounds" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-mv-primary btn-sm mt-3">Add Break / Block</button>
+      </form>
+
+      {% if blocks %}
+      <div class="list-group list-group-flush">
+        {% for b in blocks %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center small">
+          <div>
+            <span class="badge bg-warning-subtle text-dark text-uppercase">{{ b.availability_type }}</span>
+            <strong>{{ b.specific_date or ('Every ' + b.day_of_week) }}</strong> · {{ format_hhmm_12h(b.start_time) }} – {{ format_hhmm_12h(b.end_time) }} {{ tz_abbr }}
+            {% if b.notes %}<span class="text-muted">({{ b.notes }})</span>{% endif %}
+          </div>
+          <form method="POST" action="{{ url_for('doctor.delete_availability_block', block_id=b.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-outline-danger btn-sm">Remove</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Request Leave & Leave History -->
+  <div class="col-lg-6">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Request Leave &amp; Leave Status</h2>
+      <form method="POST" action="{{ url_for('doctor.duty_schedule') }}" class="mb-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="form_type" value="leave" />
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Start Date *</label>
+            <input type="date" name="start_date" class="form-control form-control-sm" min="{{ today_str }}" required />
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">End Date *</label>
+            <input type="date" name="end_date" class="form-control form-control-sm" min="{{ today_str }}" required />
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Reason</label>
+            <input type="text" name="reason" class="form-control form-control-sm" placeholder="Medical conference / Personal leave" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm mt-3">Submit Leave Request</button>
+      </form>
+
+      {% if leaves %}
+      <div class="list-group list-group-flush">
+        {% for lv in leaves %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center small">
+          <div>
+            <strong>{{ lv.start_date }} → {{ lv.end_date }}</strong>
+            <div class="text-muted">{{ lv.reason }}</div>
+          </div>
+          <span class="badge bg-{{ 'success' if lv.status == 'Approved' else ('warning' if lv.status == 'Pending' else 'danger') }}-subtle text-dark">{{ lv.status }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-muted small">No leave records on file.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

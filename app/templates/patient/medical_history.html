@@ -1,0 +1,40 @@
+{% extends "patient/layout.html" %}
+{% block title %}Medical History · MediVault{% endblock %}
+{% block page_heading %}Medical History{% endblock %}
+{% block page_subheading %}Read-only record of your consultations, diagnoses, and clinical notes{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0">Previous Consultations ({{ records|length }})</h2>
+    <span class="badge bg-light text-secondary border"><i class="bi bi-lock me-1"></i>Read-Only Clinical Record</span>
+  </div>
+
+  {% if records %}
+  <div class="d-grid gap-3">
+    {% for rec in records %}
+    <div class="border rounded-3 p-3 bg-light bg-opacity-50">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <h3 class="h6 fw-bold mb-0 text-mv-primary">{{ rec.diagnosis }}</h3>
+          <div class="small text-muted">Attending Physician: <strong>{{ rec.doctor.user.full_name }}</strong> ({{ rec.doctor.specialization }})</div>
+        </div>
+        <span class="badge bg-white text-dark border font-monospace">{{ rec.consultation_date }}</span>
+      </div>
+      <div class="row g-2 small mt-2">
+        {% if rec.symptoms %}<div class="col-md-6"><strong>Symptoms:</strong> {{ rec.symptoms }}</div>{% endif %}
+        {% if rec.clinical_observations %}<div class="col-md-6"><strong>Observations:</strong> {{ rec.clinical_observations }}</div>{% endif %}
+        {% if rec.treatment %}<div class="col-12"><strong>Treatment Plan:</strong> {{ rec.treatment }}</div>{% endif %}
+        {% if rec.consultation_notes %}<div class="col-12 text-muted"><strong>Clinical Notes:</strong> {{ rec.consultation_notes }}</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted">
+    <i class="bi bi-journal-x display-5 d-block mb-2"></i>
+    No consultation records are on file yet.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

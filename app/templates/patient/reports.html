@@ -1,0 +1,47 @@
+{% extends "patient/layout.html" %}
+{% block title %}Medical Reports · MediVault{% endblock %}
+{% block page_heading %}Medical Reports{% endblock %}
+{% block page_subheading %}Securely view and download your diagnostic &amp; lab reports{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4">
+  <h2 class="h6 fw-bold mb-3">Available Clinical Reports ({{ reports|length }})</h2>
+  {% if reports %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Report Title</th>
+          <th>Type</th>
+          <th>Date</th>
+          <th>Notes</th>
+          <th>File</th>
+          <th>Download</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rep in reports %}
+        <tr>
+          <td class="fw-semibold">{{ rep.title }}</td>
+          <td><span class="badge bg-info-subtle text-info-emphasis">{{ rep.report_type }}</span></td>
+          <td class="small font-monospace text-nowrap">{{ rep.report_date }}</td>
+          <td class="small text-muted">{{ rep.notes or '—' }}</td>
+          <td class="small"><code>{{ rep.original_filename }}</code></td>
+          <td>
+            <a href="{{ url_for('patient.download_report', report_id=rep.id) }}" class="btn btn-mv-primary btn-sm">
+              <i class="bi bi-download me-1"></i> Download
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted">
+    <i class="bi bi-file-earmark-medical display-5 d-block mb-2"></i>
+    No medical reports have been uploaded to your record yet.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

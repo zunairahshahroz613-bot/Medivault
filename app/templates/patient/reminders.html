@@ -1,0 +1,129 @@
+{% extends "patient/layout.html" %}
+{% block title %}Medicine Reminders · MediVault{% endblock %}
+{% block page_heading %}Medicine &amp; Appointment Reminders{% endblock %}
+{% block page_subheading %}In-app alerts, browser notifications, and missed-dose tracking{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h2 class="h6 fw-bold mb-1"><i class="bi bi-app-indicator text-mv-primary me-1"></i> Browser Notification Alerts</h2>
+    <p class="small text-muted mb-0">Grant browser notification permission to receive desktop alerts when your prescribed medicine is due.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span id="browser-notif-status" class="badge bg-secondary-subtle text-secondary-emphasis">Checking permission...</span>
+    <button type="button" id="enable-browser-notifications-btn" class="btn btn-mv-primary btn-sm">
+      <i class="bi bi-bell-fill me-1"></i> Enable Browser Notifications
+    </button>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Upcoming Medicine Reminders -->
+  <div class="col-lg-6">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Upcoming Medicine Reminders Today ({{ daily.upcoming_reminders|length }})</h2>
+      {% if daily.upcoming_reminders %}
+      <div class="d-grid gap-3">
+        {% for item in daily.upcoming_reminders %}
+        <div class="border rounded-3 p-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div class="fw-bold">{{ item.medicine_name }} <span class="text-muted">({{ item.dosage }})</span></div>
+              <div class="small text-muted">{{ item.scheduled_time_12h }} {{ tz_abbr }} · {{ item.time_of_day }} · Dr. {{ item.doctor_name.replace('Dr. ', '') }}</div>
+              {% if item.instructions %}<div class="small mt-1">{{ item.instructions }}</div>{% endif %}
+            </div>
+            <span class="badge bg-primary-subtle text-primary">Upcoming</span>
+          </div>
+          <div class="d-flex gap-2 mt-3">
+            <form method="POST" action="{{ url_for('patient.log_medication_dose') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="schedule_id" value="{{ item.schedule_id }}" />
+              <input type="hidden" name="scheduled_date" value="{{ today_date.isoformat() }}" />
+              <input type="hidden" name="status" value="Taken" />
+              <input type="hidden" name="next" value="{{ url_for('patient.reminders') }}" />
+              <button type="submit" class="btn btn-success btn-sm">Mark Taken</button>
+            </form>
+            <form method="POST" action="{{ url_for('patient.log_medication_dose') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="schedule_id" value="{{ item.schedule_id }}" />
+              <input type="hidden" name="scheduled_date" value="{{ today_date.isoformat() }}" />
+              <input type="hidden" name="status" value="Skipped" />
+              <input type="hidden" name="next" value="{{ url_for('patient.reminders') }}" />
+              <button type="submit" class="btn btn-outline-secondary btn-sm">Mark Skipped</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted small">No pending medicine reminders remaining today.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Overdue / Missed Doses -->
+  <div class="col-lg-6">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3 text-danger">Overdue &amp; Missed Doses Today ({{ daily.overdue_reminders|length }})</h2>
+      {% if daily.overdue_reminders %}
+      <div class="alert alert-warning py-2 small">
+        <strong>Important Safety Reminder:</strong> {{ daily.missed_guidance }}
+      </div>
+      <div class="d-grid gap-2">
+        {% for item in daily.overdue_reminders %}
+        <div class="border border-danger-subtle rounded-3 p-3 bg-danger bg-opacity-10 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-bold">{{ item.medicine_name }} ({{ item.dosage }})</div>
+            <div class="small text-muted">Scheduled for {{ item.scheduled_time_12h }} {{ tz_abbr }} · Follow clinician/label instructions</div>
+          </div>
+          <form method="POST" action="{{ url_for('patient.log_medication_dose') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="schedule_id" value="{{ item.schedule_id }}" />
+            <input type="hidden" name="scheduled_date" value="{{ today_date.isoformat() }}" />
+            <input type="hidden" name="status" value="Taken" />
+            <input type="hidden" name="notes" value="Logged late by patient" />
+            <input type="hidden" name="next" value="{{ url_for('patient.reminders') }}" />
+            <button type="submit" class="btn btn-outline-success btn-sm">Log Taken</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted small">No missed doses today. Great adherence!</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Notification Feed -->
+<div class="mv-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0">Notification Panel ({{ notifications|length }})</h2>
+    {% if notifications %}
+    <form method="POST" action="{{ url_for('patient.mark_notifications_read') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-outline-secondary btn-sm">Mark All Read</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if notifications %}
+  <div class="list-group list-group-flush">
+    {% for n in notifications %}
+    <div class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2 {{ 'bg-light px-2 rounded' if not n.is_read }}">
+      <div>
+        <div class="fw-semibold small">
+          {% if not n.is_read %}<span class="badge bg-primary me-1">New</span>{% endif %}
+          {{ n.title }}
+        </div>
+        <div class="small text-muted">{{ n.message }}</div>
+      </div>
+      <span class="small font-monospace text-muted text-nowrap">{{ format_dt_local(n.created_at) }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-4 text-muted small">No notifications yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

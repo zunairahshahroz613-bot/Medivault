@@ -1,0 +1,331 @@
+{% extends "doctor/layout.html" %}
+{% block title %}{{ patient.user.full_name }} ({{ patient.patient_uid }}) · MediVault{% endblock %}
+{% block page_heading %}{{ patient.user.full_name }}{% endblock %}
+{% block page_subheading %}Patient ID: {{ patient.patient_uid }} · Comprehensive Clinical Record &amp; Medication Schedule{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('doctor.patients') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> Back to Directory
+  </a>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-mv-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addRecordModal">
+      <i class="bi bi-plus-circle me-1"></i> Add Medical Record
+    </button>
+    <button type="button" class="btn btn-mv-teal btn-sm" data-bs-toggle="modal" data-bs-target="#addRxModal">
+      <i class="bi bi-capsule me-1"></i> Add Prescription
+    </button>
+    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadReportModal">
+      <i class="bi bi-cloud-upload me-1"></i> Upload Medical Report
+    </button>
+  </div>
+</div>
+
+<!-- Patient Profile Banner -->
+<div class="mv-card p-4 mb-4">
+  <div class="row g-3 align-items-center">
+    <div class="col-lg-8">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="mv-id-badge fs-6">{{ patient.patient_uid }}</span>
+        <span class="badge bg-info-subtle text-info-emphasis">{{ patient.gender }}</span>
+        <span class="badge bg-danger-subtle text-danger-emphasis">Blood: {{ patient.blood_group }}</span>
+      </div>
+      <div class="row small g-2">
+        <div class="col-sm-6"><strong>Email:</strong> {{ patient.user.email }}</div>
+        <div class="col-sm-6"><strong>Phone:</strong> {{ patient.phone }}</div>
+        <div class="col-sm-6"><strong>Date of Birth:</strong> {{ patient.date_of_birth or 'Not recorded' }}</div>
+        <div class="col-sm-6"><strong>Emergency Contact:</strong> {{ patient.emergency_contact or 'Not provided' }}</div>
+        <div class="col-12"><strong>Address:</strong> {{ patient.address or 'Not provided' }}</div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="alert alert-danger mb-0 small">
+        <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i> Allergies</div>
+        <div>{{ patient.allergies or 'None recorded' }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Medical History / Previous Consultations -->
+  <div class="col-12">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Medical History &amp; Consultations ({{ records|length }})</h2>
+      {% if records %}
+      <div class="d-grid gap-3">
+        {% for rec in records %}
+        <div class="border rounded-3 p-3 bg-light bg-opacity-50">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              <h3 class="h6 fw-bold mb-0 text-mv-primary">{{ rec.diagnosis }}</h3>
+              <small class="text-muted">Recorded by {{ rec.doctor.user.full_name }} on {{ rec.consultation_date }}</small>
+            </div>
+            <a href="{{ url_for('doctor.edit_medical_record', record_id=rec.id) }}" class="btn btn-outline-secondary btn-sm">
+              <i class="bi bi-pencil-square me-1"></i> Edit Record
+            </a>
+          </div>
+          <div class="row g-2 small mt-2">
+            {% if rec.symptoms %}<div class="col-md-6"><strong>Symptoms:</strong> {{ rec.symptoms }}</div>{% endif %}
+            {% if rec.clinical_observations %}<div class="col-md-6"><strong>Observations:</strong> {{ rec.clinical_observations }}</div>{% endif %}
+            {% if rec.treatment %}<div class="col-12"><strong>Treatment:</strong> {{ rec.treatment }}</div>{% endif %}
+            {% if rec.consultation_notes %}<div class="col-12 text-muted"><strong>Notes:</strong> {{ rec.consultation_notes }}</div>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted small">No consultation records yet. Click "Add Medical Record" above.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Prescriptions -->
+  <div class="col-lg-7">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Prescriptions &amp; Administration Schedules ({{ prescriptions|length }})</h2>
+      {% if prescriptions %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Medicine &amp; Dose</th><th>Times &amp; Dates</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for rx in prescriptions %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ rx.medicine_name }} <span class="badge bg-light text-secondary border">v{{ rx.version_number or 1 }}</span></div>
+                <small class="text-muted">{{ rx.dosage }} · {{ rx.frequency }} · {{ rx.duration }}</small>
+              </td>
+              <td class="small">
+                <div>
+                  {% for t in (rx.administration_times or '08:00').split(',') %}
+                    <span class="badge bg-info-subtle text-info-emphasis font-monospace">{{ format_hhmm_12h(t, True) }}</span>
+                  {% endfor %}
+                </div>
+                <small class="text-muted font-monospace">{{ rx.start_date or rx.prescription_date }} → {{ rx.end_date or '—' }}</small>
+              </td>
+              <td><span class="badge bg-{{ 'success' if rx.status == 'Active' else 'secondary' }}-subtle text-dark">{{ rx.status }}</span></td>
+              <td class="text-end">
+                <a href="{{ url_for('doctor.edit_prescription', rx_id=rx.id) }}" class="btn btn-outline-secondary btn-sm">Edit</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted small">No prescriptions issued for this patient.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Medical Reports & Adherence -->
+  <div class="col-lg-5 d-grid gap-4">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Available Medical Reports ({{ reports|length }})</h2>
+      {% if reports %}
+      <div class="list-group list-group-flush">
+        {% for rep in reports %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <div class="fw-semibold small">{{ rep.title }}</div>
+            <div class="text-muted" style="font-size: 0.78rem;">{{ rep.report_type }} · {{ rep.report_date }}</div>
+          </div>
+          <a href="{{ url_for('doctor.download_report', report_id=rep.id) }}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-download"></i>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-3 text-muted small">No medical reports uploaded yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Recent Patient Dose Adherence</h2>
+      {% if recent_doses %}
+      <div class="list-group list-group-flush">
+        {% for ev in recent_doses[:6] %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center small">
+          <div>
+            <strong>{{ ev.prescription.medicine_name }}</strong>
+            <div class="text-muted font-monospace">{{ ev.scheduled_date }} · {{ format_hhmm_12h(ev.scheduled_time, True) }}</div>
+          </div>
+          <span class="badge bg-{{ 'success' if ev.status == 'Taken' else ('danger' if ev.status == 'Missed' else 'secondary') }}-subtle text-dark">
+            {{ ev.status }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-3 text-muted small">No patient dose logs recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Add Medical Record Modal -->
+<div class="modal fade" id="addRecordModal" tabindex="-1" aria-labelledby="addRecordModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('doctor.add_medical_record', patient_id=patient.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="addRecordModalLabel">Add Medical Record · {{ patient.patient_uid }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-8">
+              <label class="form-label small fw-semibold">Diagnosis *</label>
+              <input type="text" name="diagnosis" class="form-control" required placeholder="e.g. Acute Bronchitis" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Consultation Date *</label>
+              <input type="date" name="consultation_date" class="form-control" required value="{{ today_str }}" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Symptoms</label>
+              <textarea name="symptoms" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Clinical Observations</label>
+              <textarea name="clinical_observations" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Treatment</label>
+              <textarea name="treatment" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Consultation Notes</label>
+              <textarea name="consultation_notes" class="form-control" rows="2"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-mv-primary">Save Medical Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Add Prescription Modal (with Medicine Schedule & Reminder Fields) -->
+<div class="modal fade" id="addRxModal" tabindex="-1" aria-labelledby="addRxModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('doctor.add_prescription', patient_id=patient.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="addRxModalLabel">Issue Prescription &amp; Patient Reminder Schedule · {{ patient.patient_uid }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-warning py-2 small">
+            <strong>Patient Allergies:</strong> {{ patient.allergies or 'None recorded' }}
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Medicine Name *</label>
+              <input type="text" name="medicine_name" class="form-control" required placeholder="e.g. Azithromycin" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Dosage *</label>
+              <input type="text" name="dosage" class="form-control" required placeholder="e.g. 500 mg" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Frequency *</label>
+              <input type="text" name="frequency" class="form-control" required placeholder="e.g. Twice daily" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Duration *</label>
+              <input type="text" name="duration" class="form-control" required placeholder="e.g. 7 days" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Standard Administration Times</label>
+              <div class="d-flex flex-wrap gap-3 pt-1">
+                <label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="preset_times" value="08:00" checked /> Morning (08:00)</label>
+                <label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="preset_times" value="14:00" /> Afternoon (14:00)</label>
+                <label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="preset_times" value="21:00" /> Night (21:00)</label>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Custom Times (HH:MM, comma-separated)</label>
+              <input type="text" name="administration_times" class="form-control" placeholder="e.g. 11:30, 17:45" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Start Date *</label>
+              <input type="date" name="start_date" class="form-control" required value="{{ today_str }}" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">End Date</label>
+              <input type="date" name="end_date" class="form-control" value="{{ default_end_str }}" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Prescription Date *</label>
+              <input type="date" name="prescription_date" class="form-control" required value="{{ today_str }}" />
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Special Instructions</label>
+              <textarea name="instructions" class="form-control" rows="2" placeholder="Take after meals with water..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-mv-teal">Issue Prescription &amp; Schedule</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Report Modal -->
+<div class="modal fade" id="uploadReportModal" tabindex="-1" aria-labelledby="uploadReportModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('doctor.upload_report', patient_id=patient.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="uploadReportModalLabel">Upload Medical Report</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Report Title *</label>
+            <input type="text" name="title" class="form-control" required placeholder="e.g. Complete Blood Count" />
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Report Type</label>
+              <select name="report_type" class="form-select">
+                <option value="Lab Report">Lab Report</option>
+                <option value="Imaging">Imaging</option>
+                <option value="Diagnostic">Diagnostic</option>
+                <option value="Discharge Summary">Discharge Summary</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Report Date *</label>
+              <input type="date" name="report_date" class="form-control" required value="{{ today_str }}" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">File Attachment (PDF, PNG, JPG, TXT · max 5MB) *</label>
+            <input type="file" name="report_file" class="form-control" required accept=".pdf,.png,.jpg,.jpeg,.txt" />
+          </div>
+          <div class="mb-0">
+            <label class="form-label small fw-semibold">Notes</label>
+            <textarea name="notes" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-mv-primary">Upload Report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

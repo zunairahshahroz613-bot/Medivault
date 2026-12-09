@@ -1,0 +1,87 @@
+{% extends "admin/layout.html" %}
+{% block title %}Appointment Management · MediVault{% endblock %}
+{% block page_heading %}Appointment Management{% endblock %}
+{% block page_subheading %}Monitor hospital appointments, inspect doctor availability, and resolve scheduling conflicts{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4 mb-4">
+  <form method="GET" action="{{ url_for('admin.appointments') }}" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Doctor</label>
+      <select name="doctor_id" class="form-select">
+        <option value="">All Approved Doctors</option>
+        {% for doc in doctors %}
+        <option value="{{ doc.id }}" {{ 'selected' if doc.id == selected_doctor_id }}>{{ doc.user.full_name }} ({{ doc.specialization }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Date</label>
+      <input type="date" name="date" value="{{ date_filter }}" class="form-control" />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Status</label>
+      <select name="status" class="form-select">
+        <option value="">All Statuses</option>
+        {% for st in ['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'Rejected'] %}
+        <option value="{{ st }}" {{ 'selected' if status_filter == st }}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-mv-primary w-100">Filter</button>
+    </div>
+  </form>
+
+  {% if selected_doctor_id %}
+  <div class="mt-3 pt-3 border-top small">
+    <strong>Open Slots on {{ date_filter or today_str }}:</strong>
+    {% for s in availability_preview %}
+      <span class="badge bg-success-subtle text-success-emphasis font-monospace me-1">{{ s.label }}</span>
+    {% else %}
+      <span class="text-muted">No open shift slots remaining for this date.</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="mv-card p-4">
+  <h2 class="h6 fw-bold mb-3">All Appointments ({{ appointments|length }})</h2>
+  {% if appointments %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Date &amp; Time ({{ tz_abbr }})</th><th>Patient</th><th>Doctor</th><th>Reason</th><th>Status</th><th class="text-end">Manage</th></tr></thead>
+      <tbody>
+        {% for appt in appointments %}
+        <tr>
+          <td class="small font-monospace text-nowrap">{{ appt.appointment_date }} {{ format_hhmm_12h(appt.appointment_time, True) }}</td>
+          <td>
+            <div class="fw-semibold">{{ appt.patient.user.full_name }}</div>
+            <span class="mv-id-badge">{{ appt.patient.patient_uid }}</span>
+          </td>
+          <td class="small">{{ appt.doctor.user.full_name }}<br><span class="text-muted">{{ appt.doctor.specialization }}</span></td>
+          <td class="small">{{ appt.reason }}</td>
+          <td><span class="badge bg-{{ 'success' if appt.status in ['Confirmed', 'Completed'] else ('warning' if appt.status == 'Scheduled' else 'secondary') }}-subtle text-dark">{{ appt.status }}</span></td>
+          <td class="text-end">
+            <form method="POST" action="{{ url_for('admin.appointments') }}" class="d-inline-flex gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="appointment_id" value="{{ appt.id }}" />
+              <input type="hidden" name="action" value="status" />
+              <select name="status" class="form-select form-select-sm" style="width: auto;">
+                {% for st in ['Scheduled', 'Confirmed', 'Completed', 'Cancelled', 'Rejected'] %}
+                <option value="{{ st }}" {{ 'selected' if appt.status == st }}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Update</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted small">No appointments match the selected filters.</div>
+  {% endif %}
+</div>
+{% endblock %}

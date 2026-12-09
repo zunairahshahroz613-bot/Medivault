@@ -1,0 +1,60 @@
+{% extends "admin/layout.html" %}
+{% block title %}Security Audit Logs · MediVault{% endblock %}
+{% block page_heading %}Security &amp; Clinical Audit Logs{% endblock %}
+{% block page_subheading %}Immutable trace of logins, doctor approvals, record edits, and access blocks{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4">
+  <form method="GET" action="{{ url_for('admin.audit_logs') }}" class="row g-2 mb-4">
+    <div class="col-md-6">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Filter by action, actor email, or details..." />
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-mv-primary w-100">Filter Logs</button>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Timestamp ({{ tz_label }})</th>
+          <th>Actor</th>
+          <th>Role</th>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="small">#{{ log.id }}</td>
+          <td class="small font-monospace text-nowrap">{{ format_dt_local(log.created_at, include_seconds=True) }}</td>
+          <td class="small">{{ log.actor_email }}</td>
+          <td><span class="badge bg-light text-dark border text-uppercase">{{ log.actor_role }}</span></td>
+          <td><span class="badge bg-primary-subtle text-primary font-monospace">{{ log.action }}</span></td>
+          <td class="small">{{ log.target_type }} {{ '#' + log.target_id if log.target_id else '' }}</td>
+          <td class="small text-muted">{{ log.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <nav class="mt-3">
+    <ul class="pagination pagination-sm justify-content-end mb-0">
+      <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+        <a class="page-link" href="{{ url_for('admin.audit_logs', page=pagination.prev_num, q=q) }}">Previous</a>
+      </li>
+      <li class="page-item disabled"><span class="page-link">Page {{ pagination.page }} of {{ pagination.pages }}</span></li>
+      <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+        <a class="page-link" href="{{ url_for('admin.audit_logs', page=pagination.next_num, q=q) }}">Next</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

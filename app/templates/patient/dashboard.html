@@ -1,0 +1,175 @@
+{% extends "patient/layout.html" %}
+{% block title %}Patient Dashboard · MediVault{% endblock %}
+{% block page_heading %}Welcome, {{ current_user.full_name }}{% endblock %}
+{% block page_subheading %}Patient ID: {{ patient.patient_uid }} · Smart Personal Healthcare Portal{% endblock %}
+
+{% block content %}
+<!-- Prominent Emergency Assistance Section (Visually distinct from appointment booking) -->
+<div class="mv-emergency-panel p-3 p-md-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge bg-danger text-uppercase"><i class="bi bi-exclamation-octagon-fill me-1"></i>Emergency Assistance</span>
+        <span class="small text-danger fw-semibold">Direct Telephone Dialing (Does NOT dispatch an ambulance automatically)</span>
+      </div>
+      <p class="small text-muted mb-2">{{ emergency_contact.warning_disclaimer }}</p>
+      {% if assigned_doctor %}
+        <div class="small">
+          <strong>Assigned Doctor:</strong> {{ assigned_doctor.user.full_name }} ({{ assigned_doctor.specialization }}) ·
+          <span class="badge bg-{{ 'success' if assigned_duty and assigned_duty.is_on_duty else 'secondary' }}-subtle text-dark">
+            {{ assigned_duty.status_label if assigned_duty else 'Off Duty' }}
+          </span>
+          <span class="text-muted">({{ assigned_duty.shift_timing if assigned_duty else '' }})</span>
+        </div>
+      {% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {% if assigned_doctor and assigned_doctor.phone and assigned_duty and assigned_duty.is_on_duty %}
+        <a href="tel:{{ assigned_doctor.phone }}" class="btn btn-mv-emergency btn-sm">
+          <i class="bi bi-telephone-fill me-1"></i> Call {{ assigned_doctor.user.full_name }} ({{ assigned_doctor.phone }})
+        </a>
+      {% elif on_duty_doctors %}
+        <a href="tel:{{ on_duty_doctors[0].doctor.phone }}" class="btn btn-mv-emergency btn-sm">
+          <i class="bi bi-telephone-fill me-1"></i> Call On-Duty: {{ on_duty_doctors[0].doctor.user.full_name }}
+        </a>
+      {% endif %}
+      <a href="tel:{{ emergency_contact.emergency_phone }}" class="btn btn-outline-danger btn-sm fw-semibold">
+        <i class="bi bi-hospital me-1"></i> Hospital Emergency ({{ emergency_contact.emergency_phone }})
+      </a>
+      <a href="tel:{{ emergency_contact.national_emergency_number }}" class="btn btn-dark btn-sm fw-bold">
+        <i class="bi bi-telephone-forward-fill text-warning me-1"></i> India Emergency {{ emergency_contact.national_emergency_number }}
+      </a>
+      <a href="{{ url_for('patient.emergency') }}" class="btn btn-link btn-sm text-danger fw-semibold text-decoration-none">
+        All Emergency Contacts →
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Top Stats -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl-3">
+    <div class="mv-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-semibold text-uppercase">Patient ID</div>
+        <div class="fs-4 fw-bold mt-1 text-mv-primary">{{ patient.patient_uid }}</div>
+        <div class="small text-muted">Blood: {{ patient.blood_group }}</div>
+      </div>
+      <div class="mv-stat-icon bg-primary-subtle text-primary"><i class="bi bi-person-badge"></i></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="mv-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-semibold text-uppercase">Today's Meds</div>
+        <div class="fs-3 fw-bold mt-1 text-success">{{ daily_meds.stats.completion_pct }}%</div>
+        <div class="small text-muted">{{ daily_meds.stats.taken }}/{{ daily_meds.stats.total }} doses taken</div>
+      </div>
+      <div class="mv-stat-icon bg-success-subtle text-success"><i class="bi bi-capsule-pill"></i></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="mv-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-semibold text-uppercase">Consultations</div>
+        <div class="fs-3 fw-bold mt-1">{{ total_consultations }}</div>
+        <div class="small text-muted">{{ total_prescriptions }} prescriptions</div>
+      </div>
+      <div class="mv-stat-icon bg-info-subtle text-info-emphasis"><i class="bi bi-journal-medical"></i></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="mv-stat-card d-flex align-items-center justify-content-between">
+      <div>
+        <div class="small text-muted fw-semibold text-uppercase">Upcoming Visits</div>
+        <div class="fs-3 fw-bold mt-1">{{ upcoming_appointments|length }}</div>
+        <div class="small text-muted">{{ on_duty_doctors|length }} doctor{{ '' if on_duty_doctors|length == 1 else 's' }} on duty now</div>
+      </div>
+      <div class="mv-stat-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-calendar2-check"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Medicine Reminders & Today's Schedule -->
+  <div class="col-lg-6">
+    <div class="mv-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-bell-fill text-mv-primary me-1"></i> Today's Medicine Reminders</h2>
+        <a href="{{ url_for('patient.medicine_schedule') }}" class="btn btn-mv-primary btn-sm">Open Schedule</a>
+      </div>
+
+      {% if daily_meds.overdue_reminders %}
+      <div class="alert alert-warning py-2 small">
+        <strong><i class="bi bi-exclamation-circle me-1"></i> Missed Dose Notice ({{ daily_meds.overdue_reminders|length }}):</strong>
+        {{ daily_meds.missed_guidance }}
+      </div>
+      {% endif %}
+
+      {% if daily_meds.upcoming_reminders %}
+      <div class="list-group list-group-flush">
+        {% for item in daily_meds.upcoming_reminders[:4] %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-semibold small">{{ item.medicine_name }} <span class="text-muted">({{ item.dosage }})</span></div>
+            <div class="small text-muted"><i class="bi bi-clock me-1"></i>{{ item.scheduled_time_12h }} {{ tz_abbr }} · {{ item.time_of_day }}</div>
+          </div>
+          <div class="d-flex gap-1">
+            <form method="POST" action="{{ url_for('patient.log_medication_dose') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="schedule_id" value="{{ item.schedule_id }}" />
+              <input type="hidden" name="scheduled_date" value="{{ item.scheduled_date }}" />
+              <input type="hidden" name="status" value="Taken" />
+              <input type="hidden" name="next" value="{{ url_for('patient.dashboard') }}" />
+              <button type="submit" class="btn btn-success btn-sm">Taken</button>
+            </form>
+            <form method="POST" action="{{ url_for('patient.log_medication_dose') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="schedule_id" value="{{ item.schedule_id }}" />
+              <input type="hidden" name="scheduled_date" value="{{ item.scheduled_date }}" />
+              <input type="hidden" name="status" value="Skipped" />
+              <input type="hidden" name="next" value="{{ url_for('patient.dashboard') }}" />
+              <button type="submit" class="btn btn-outline-secondary btn-sm">Skipped</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% elif daily_meds.stats.total > 0 %}
+      <div class="text-center py-4 text-muted small">
+        <i class="bi bi-check2-circle fs-3 text-success d-block mb-1"></i>
+        No pending upcoming doses remaining for today.
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted small">No active scheduled medications for today.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Profile & Recent Activity -->
+  <div class="col-lg-6">
+    <div class="mv-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Recent Medical Activity</h2>
+        <a href="{{ url_for('patient.available_doctors') }}" class="btn btn-outline-primary btn-sm">Available Doctors</a>
+      </div>
+      {% if recent_activity %}
+      <div class="list-group list-group-flush">
+        {% for item in recent_activity %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <span class="badge bg-{{ item.badge }}-subtle text-{{ item.badge }}-emphasis me-2">{{ item.kind }}</span>
+            <strong class="small">{{ item.title }}</strong>
+            <div class="small text-muted">{{ item.subtitle }}</div>
+          </div>
+          <span class="small text-muted font-monospace text-nowrap">{{ item.date }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted small">No recent medical activity recorded yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

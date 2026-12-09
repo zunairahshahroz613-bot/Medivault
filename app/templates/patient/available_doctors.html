@@ -1,0 +1,94 @@
+{% extends "patient/layout.html" %}
+{% block title %}Available Doctors · MediVault{% endblock %}
+{% block page_heading %}Currently Available On-Duty Doctors{% endblock %}
+{% block page_subheading %}Live duty calculation ({{ ref_dt.strftime('%d %b %Y, %I:%M %p') }} · {{ app_timezone }}){% endblock %}
+
+{% block content %}
+<div class="mv-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-bold mb-0"><i class="bi bi-broadcast text-success me-1"></i> Doctors On Duty Right Now ({{ on_duty|length }})</h2>
+    <span class="badge bg-success-subtle text-success-emphasis">Excludes doctors on leave, break, or ended shifts</span>
+  </div>
+
+  {% if on_duty %}
+  <div class="row g-3">
+    {% for entry in on_duty %}
+    {% set doc = entry.doctor %}
+    {% set duty = entry.duty %}
+    <div class="col-md-6 col-xl-4">
+      <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <h3 class="h6 fw-bold mb-0">{{ doc.user.full_name }}</h3>
+              <div class="small text-mv-primary fw-semibold">{{ doc.specialization }}</div>
+            </div>
+            <span class="badge bg-success">{{ duty.status_label }}</span>
+          </div>
+          <dl class="row small mb-3 g-1">
+            <dt class="col-5 text-muted">Qualification</dt><dd class="col-7 mb-0">{{ doc.qualification }}</dd>
+            <dt class="col-5 text-muted">Department</dt><dd class="col-7 mb-0">{{ duty.department }}</dd>
+            <dt class="col-5 text-muted">Current Shift</dt><dd class="col-7 mb-0">{{ duty.current_shift.shift_type }} Shift</dd>
+            <dt class="col-5 text-muted">Duty Timing</dt><dd class="col-7 mb-0 font-monospace">{{ duty.shift_timing }}</dd>
+          </dl>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('patient.appointments', doctor_id=doc.id) }}" class="btn btn-mv-primary btn-sm flex-grow-1">
+            <i class="bi bi-calendar-plus me-1"></i> Book Appointment
+          </a>
+          {% if doc.phone %}
+          <a href="tel:{{ doc.phone }}" class="btn btn-outline-danger btn-sm" title="Call {{ doc.phone }}">
+            <i class="bi bi-telephone-fill"></i>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-4 text-muted small">
+    No doctors are actively on shift at this exact minute. You can still book upcoming shifts below or use Emergency Assistance.
+  </div>
+  {% endif %}
+</div>
+
+<div class="mv-card p-4">
+  <h2 class="h6 fw-bold mb-3">All Approved Hospital Physicians ({{ directory|length }})</h2>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Doctor</th>
+          <th>Qualification &amp; Specialization</th>
+          <th>Department</th>
+          <th>Current Status</th>
+          <th class="text-end">Schedule Visit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in directory %}
+        {% set doc = entry.doctor %}
+        {% set duty = entry.duty %}
+        <tr>
+          <td class="fw-semibold">{{ doc.user.full_name }}</td>
+          <td class="small">{{ doc.qualification }} · <strong>{{ doc.specialization }}</strong></td>
+          <td class="small">{{ duty.department }}</td>
+          <td>
+            <span class="badge bg-{{ 'success' if duty.is_on_duty else ('warning' if duty.status_label in ['On Break', 'On Leave'] else 'secondary') }}-subtle text-dark">
+              {{ duty.status_label }}
+            </span>
+            <small class="text-muted ms-1">{{ duty.shift_timing }}</small>
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('patient.appointments', doctor_id=doc.id) }}" class="btn btn-outline-primary btn-sm">
+              View Slots
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

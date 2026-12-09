@@ -1,0 +1,300 @@
+{% extends "admin/layout.html" %}
+{% block title %}Doctor Shift Management · MediVault{% endblock %}
+{% block page_heading %}Doctor Shift &amp; Duty Management{% endblock %}
+{% block page_subheading %}Assign configurable working shifts, prevent overlaps, manage leave, and view daily/weekly/monthly rosters{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <!-- Assign New Shift -->
+  <div class="col-lg-7">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-plus-circle text-mv-primary me-1"></i> Assign Doctor Shift</h2>
+      <form method="POST" action="{{ url_for('admin.shifts') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Approved Doctor *</label>
+            <select name="doctor_id" id="admin-shift-doctor" class="form-select" required>
+              {% for doc in doctors %}
+              <option value="{{ doc.id }}" data-department="{{ doc.department or doc.specialization }}">{{ doc.user.full_name }} ({{ doc.department or doc.specialization }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Shift Type *</label>
+            <select name="shift_type" id="admin-shift-type" class="form-select">
+              <option value="Morning">Morning</option>
+              <option value="Evening">Evening</option>
+              <option value="Night">Night (Overnight)</option>
+              <option value="Custom">Custom</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Department *</label>
+            <input type="text" name="department" id="admin-shift-department" class="form-control bg-light" value="{{ (doctors[0].department or doctors[0].specialization) if doctors else '' }}" readonly required title="Bound to the selected doctor's assigned department" />
+          </div>
+
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Start Time ({{ tz_abbr }}) *</label>
+            <input type="time" name="start_time" id="admin-shift-start" class="form-control" value="08:00" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">End Time ({{ tz_abbr }}) *</label>
+            <input type="time" name="end_time" id="admin-shift-end" class="form-control" value="14:00" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Effective From *</label>
+            <input type="date" name="effective_from" class="form-control" value="{{ today_str }}" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Effective To (optional)</label>
+            <input type="date" name="effective_to" class="form-control" />
+          </div>
+
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Break Start (optional)</label>
+            <input type="time" name="break_start" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Break End (optional)</label>
+            <input type="time" name="break_end" class="form-control" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Slot Duration (mins)</label>
+            <input type="number" name="slot_duration_minutes" class="form-control" min="15" max="120" step="15" value="30" />
+          </div>
+
+          <div class="col-12">
+            <label class="form-label small fw-semibold d-block">Working Days *</label>
+            <div class="d-flex flex-wrap gap-3">
+              {% for wd in weekdays %}
+              <label class="form-check-label small">
+                <input type="checkbox" class="form-check-input me-1" name="working_days" value="{{ wd }}" {{ 'checked' if wd != 'Sun' }} /> {{ wd }}
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-mv-primary mt-3">Assign Shift (Overlap Validated)</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Doctor Leave Management -->
+  <div class="col-lg-5">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-calendar-x text-warning me-1"></i> Manage Doctor Leave</h2>
+      <form method="POST" action="{{ url_for('admin.create_doctor_leave') }}" class="mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="row g-2">
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Doctor *</label>
+            <select name="doctor_id" class="form-select form-select-sm" required>
+              {% for doc in doctors %}
+              <option value="{{ doc.id }}">{{ doc.user.full_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Leave Start *</label>
+            <input type="date" name="start_date" class="form-control form-control-sm" value="{{ today_str }}" required />
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Leave End *</label>
+            <input type="date" name="end_date" class="form-control form-control-sm" value="{{ today_str }}" required />
+          </div>
+          <div class="col-12">
+            <input type="text" name="reason" class="form-control form-control-sm" placeholder="Reason (e.g. Conference / Medical Leave)" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-outline-warning btn-sm mt-2">Record Approved Leave</button>
+      </form>
+
+      {% if leaves %}
+      <div class="list-group list-group-flush small">
+        {% for lv in leaves[:6] %}
+        <div class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <strong>{{ lv.doctor.user.full_name }}</strong>
+            <div class="text-muted font-monospace">{{ lv.start_date }} → {{ lv.end_date }} ({{ lv.status }})</div>
+          </div>
+          {% if lv.status == 'Pending' %}
+          <div class="d-flex gap-1">
+            <form method="POST" action="{{ url_for('admin.update_leave_status', leave_id=lv.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="status" value="Approved" />
+              <button type="submit" class="btn btn-success btn-sm">Approve</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.update_leave_status', leave_id=lv.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="status" value="Rejected" />
+              <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Duty Roster View: Daily / Weekly / Monthly -->
+<div class="mv-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h6 fw-bold mb-0">Hospital Duty Roster ({{ roster_mode.title() }} View)</h2>
+    <form method="GET" action="{{ url_for('admin.shifts') }}" class="d-flex flex-wrap gap-2 align-items-center">
+      <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('admin.shifts', roster='daily', date=anchor_date.isoformat()) }}" class="btn btn-{{ 'primary' if roster_mode == 'daily' else 'outline-secondary' }}">Daily</a>
+        <a href="{{ url_for('admin.shifts', roster='weekly', date=anchor_date.isoformat()) }}" class="btn btn-{{ 'primary' if roster_mode == 'weekly' else 'outline-secondary' }}">Weekly</a>
+        <a href="{{ url_for('admin.shifts', roster='monthly', date=anchor_date.isoformat()) }}" class="btn btn-{{ 'primary' if roster_mode == 'monthly' else 'outline-secondary' }}">Monthly</a>
+      </div>
+      <input type="hidden" name="roster" value="{{ roster_mode }}" />
+      <input type="date" name="date" value="{{ anchor_date.isoformat() }}" class="form-control form-control-sm" style="width: auto;" />
+      <button type="submit" class="btn btn-outline-primary btn-sm" data-no-loading="1">View Date</button>
+    </form>
+  </div>
+
+  {% if daily_roster is not none %}
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Doctor</th><th>Specialization</th><th>Shifts on {{ anchor_date }}</th><th>Live Status Now</th></tr></thead>
+      <tbody>
+        {% for row in daily_roster %}
+        {% set duty = duty_map.get(row.doctor.id) %}
+        <tr>
+          <td class="fw-semibold">{{ row.doctor.user.full_name }}</td>
+          <td class="small">{{ row.doctor.specialization }}</td>
+          <td>
+            {% if row.leave %}
+              <span class="badge bg-danger-subtle text-danger-emphasis">On Approved Leave ({{ row.leave.reason }})</span>
+            {% elif row.shifts %}
+              {% for s in row.shifts %}
+                <span class="mv-shift-pill mv-shift-{{ s.shift_type.lower() }} me-1">{{ s.shift_type }}: {{ s.timing }} ({{ s.department }})</span>
+              {% endfor %}
+            {% else %}
+              <span class="text-muted small">Off Duty</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if duty %}
+              <span class="badge bg-{{ 'success' if duty.is_on_duty else 'secondary' }}-subtle text-dark">{{ duty.status_label }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif weekly_roster is not none %}
+  <div class="table-responsive">
+    <table class="table table-bordered table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Doctor</th>
+          {% for d in weekly_roster.days %}
+          <th class="text-center">{{ d.strftime('%a %d %b') }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in weekly_roster.rows %}
+        <tr>
+          <td class="fw-semibold small">{{ row.doctor.user.full_name }}<br><span class="text-muted">{{ row.doctor.department }}</span></td>
+          {% for cell in row.cells %}
+          <td class="small text-center">
+            {% if cell.leave %}
+              <span class="badge bg-danger-subtle text-danger-emphasis">Leave</span>
+            {% elif cell.shifts %}
+              {% for s in cell.shifts %}
+                <div class="mv-shift-pill mv-shift-{{ s.shift_type.lower() }} mb-1">{{ s.shift_type }}<br>{{ s.timing }}</div>
+              {% endfor %}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif monthly_roster is not none %}
+  <div class="small text-muted mb-2">Monthly Summary for <strong>{{ monthly_roster.month_name }} {{ monthly_roster.year }}</strong></div>
+  <div class="table-responsive" style="max-height: 400px;">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Date</th><th>Day</th><th>Assigned Doctors</th><th>On Leave</th></tr></thead>
+      <tbody>
+        {% for d in monthly_roster.days %}
+        <tr>
+          <td class="font-monospace small text-nowrap">{{ d.date }}</td>
+          <td class="small">{{ d.weekday }}</td>
+          <td class="small">
+            {% for r in d.assigned %}
+              <span class="badge bg-info-subtle text-dark me-1">{{ r.doctor.user.full_name }} ({{ r.shifts[0].shift_type }})</span>
+            {% else %}
+              <span class="text-muted">None</span>
+            {% endfor %}
+          </td>
+          <td class="small">
+            {% for r in d.on_leave %}
+              <span class="badge bg-danger-subtle text-danger-emphasis me-1">{{ r.doctor.user.full_name }}</span>
+            {% else %}—{% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Active Shift Assignments Table -->
+<div class="mv-card p-4">
+  <h2 class="h6 fw-bold mb-3">Assigned Shift Schedules ({{ shifts|length }})</h2>
+  {% if shifts %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Doctor</th>
+          <th>Department</th>
+          <th>Shift &amp; Hours</th>
+          <th>Working Days</th>
+          <th>Effective Dates</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sh in shifts %}
+        <tr>
+          <td class="fw-semibold">{{ sh.doctor.user.full_name }}<br><small class="text-muted">{{ sh.doctor.specialization }}</small></td>
+          <td class="small">{{ sh.department }}</td>
+          <td>
+            <span class="mv-shift-pill mv-shift-{{ sh.shift_type.lower() }}">{{ sh.shift_type }}</span>
+            <div class="small font-monospace mt-1">{{ format_hhmm_12h(sh.start_time) }} – {{ format_hhmm_12h(sh.end_time) }} {{ tz_abbr }}</div>
+          </td>
+          <td class="small">{{ sh.working_days }}</td>
+          <td class="small font-monospace text-nowrap">{{ sh.effective_from }} → {{ sh.effective_to or 'Ongoing' }}</td>
+          <td><span class="badge bg-{{ 'success' if sh.availability_status == 'Active' else 'secondary' }}-subtle text-dark">{{ sh.availability_status }}</span></td>
+          <td class="text-end">
+            <div class="d-flex gap-1 justify-content-end">
+              <a href="{{ url_for('admin.edit_shift', shift_id=sh.id) }}" class="btn btn-outline-primary btn-sm">Edit</a>
+              <form method="POST" action="{{ url_for('admin.delete_shift', shift_id=sh.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-4 text-muted small">No shift assignments configured yet.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,206 @@
+{% extends "patient/layout.html" %}
+{% block title %}Medicine Schedule · MediVault{% endblock %}
+{% block page_heading %}Medicine Taking Schedule{% endblock %}
+{% block page_subheading %}Track daily Morning, Afternoon, and Night doses &amp; weekly adherence{% endblock %}
+
+{% block content %}
+<!-- Calendar Navigation & Completion Bar -->
+<div class="mv-card p-4 mb-4">
+  <div class="row g-3 align-items-center">
+    <div class="col-lg-6">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{{ url_for('patient.medicine_schedule', date=prev_date.isoformat()) }}" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-chevron-left"></i> Prev Day
+        </a>
+        <form method="GET" action="{{ url_for('patient.medicine_schedule') }}" class="d-inline-flex align-items-center gap-2">
+          <input type="date" name="date" value="{{ selected_date.isoformat() }}" class="form-control form-control-sm" />
+          <button type="submit" class="btn btn-mv-primary btn-sm" data-no-loading="1">Go</button>
+        </form>
+        <a href="{{ url_for('patient.medicine_schedule', date=next_date.isoformat()) }}" class="btn btn-outline-secondary btn-sm">
+          Next Day <i class="bi bi-chevron-right"></i>
+        </a>
+        {% if selected_date != today_date %}
+        <a href="{{ url_for('patient.medicine_schedule') }}" class="btn btn-link btn-sm text-decoration-none">Today</a>
+        {% endif %}
+      </div>
+      <div class="small text-muted mt-2">
+        Showing schedule for <strong>{{ selected_date.strftime('%A, %d %B %Y') }}</strong> · All times in <strong>{{ tz_label }}</strong> · Prescribed details are read-only.
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="d-flex justify-content-between small fw-semibold mb-1">
+        <span>Daily Completion ({{ daily.stats.taken }} of {{ daily.stats.total }} scheduled doses taken)</span>
+        <span class="text-mv-primary">{{ daily.stats.completion_pct }}%</span>
+      </div>
+      <div class="progress" style="height: 10px;">
+        <div class="progress-bar bg-success" role="progressbar" style="width: {{ daily.stats.completion_pct }}%;" aria-valuenow="{{ daily.stats.completion_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+      </div>
+      <div class="d-flex flex-wrap gap-3 small text-muted mt-2">
+        <span><i class="bi bi-check-circle-fill text-success me-1"></i>Taken: <strong>{{ daily.stats.taken }}</strong></span>
+        <span><i class="bi bi-hourglass-split text-primary me-1"></i>Pending: <strong>{{ daily.stats.pending }}</strong></span>
+        <span><i class="bi bi-dash-circle text-secondary me-1"></i>Skipped: <strong>{{ daily.stats.skipped }}</strong></span>
+        <span><i class="bi bi-exclamation-triangle-fill text-danger me-1"></i>Missed: <strong>{{ daily.stats.missed }}</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if daily.stats.missed > 0 %}
+<div class="alert alert-warning shadow-sm small mb-4">
+  <strong><i class="bi bi-info-circle-fill me-1"></i> Clinical Guidance for Missed Doses:</strong>
+  {{ daily.missed_guidance }}
+</div>
+{% endif %}
+
+<!-- Three Main Daily Sections: MORNING / AFTERNOON / NIGHT -->
+<div class="row g-4 mb-4">
+  {% for section_name, icon_cls, header_cls in [
+    ('Morning', 'bi-sunrise-fill text-primary', 'mv-dose-header-morning'),
+    ('Afternoon', 'bi-sun-fill text-warning', 'mv-dose-header-afternoon'),
+    ('Night', 'bi-moon-stars-fill text-indigo', 'mv-dose-header-night')
+  ] %}
+  <div class="col-lg-4">
+    <div class="mv-dose-section h-100 d-flex flex-column">
+      <div class="p-3 {{ header_cls }} d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold mb-0 text-uppercase">
+          <i class="bi {{ icon_cls }} me-1"></i> {{ section_name }}
+        </h2>
+        <span class="badge bg-white text-dark border">{{ daily.sections[section_name]|length }} dose{{ '' if daily.sections[section_name]|length == 1 else 's' }}</span>
+      </div>
+
+      <div class="p-3 flex-grow-1">
+        {% if daily.sections[section_name] %}
+        <div class="d-grid gap-3">
+          {% for item in daily.sections[section_name] %}
+          <div class="border rounded-3 p-3">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <div>
+                <div class="fw-bold">{{ item.medicine_name }}</div>
+                <div class="small text-muted">Dosage: <strong>{{ item.dosage }}</strong></div>
+              </div>
+              <span class="badge rounded-pill bg-{{ 'success' if item.status == 'Taken' else ('danger' if item.status == 'Missed' else ('secondary' if item.status == 'Skipped' else 'primary')) }}-subtle text-dark">
+                {{ item.status }}
+              </span>
+            </div>
+
+            <div class="small mt-2">
+              <span class="font-monospace fw-semibold"><i class="bi bi-clock me-1"></i>{{ item.scheduled_time_12h }} {{ tz_abbr }}</span>
+              {% if item.is_custom_time %}
+                <span class="badge bg-info-subtle text-info-emphasis ms-1">Custom Time</span>
+              {% endif %}
+            </div>
+            {% if item.instructions %}
+            <div class="small text-muted mt-1">{{ item.instructions }}</div>
+            {% endif %}
+
+            {% if selected_date <= today_date %}
+            <div class="d-flex gap-2 mt-3">
+              <form method="POST" action="{{ url_for('patient.log_medication_dose') }}" class="flex-grow-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="schedule_id" value="{{ item.schedule_id }}" />
+                <input type="hidden" name="scheduled_date" value="{{ selected_date.isoformat() }}" />
+                <input type="hidden" name="status" value="Taken" />
+                <button type="submit" class="btn btn-{{ 'success' if item.status == 'Taken' else 'outline-success' }} btn-sm w-100">
+                  <i class="bi bi-check2 me-1"></i> Taken
+                </button>
+              </form>
+              <form method="POST" action="{{ url_for('patient.log_medication_dose') }}" class="flex-grow-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="schedule_id" value="{{ item.schedule_id }}" />
+                <input type="hidden" name="scheduled_date" value="{{ selected_date.isoformat() }}" />
+                <input type="hidden" name="status" value="Skipped" />
+                <button type="submit" class="btn btn-{{ 'secondary' if item.status == 'Skipped' else 'outline-secondary' }} btn-sm w-100">
+                  Skipped
+                </button>
+              </form>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted small">No {{ section_name.lower() }} medications scheduled.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Weekly Medicine Schedule -->
+<div class="mv-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Weekly Medicine Schedule ({{ weekly.week_start.strftime('%d %b') }} – {{ weekly.week_end.strftime('%d %b %Y') }})</h2>
+      <small class="text-muted">Weekly Completion: <strong>{{ weekly.completion_pct }}%</strong> ({{ weekly.total_taken }}/{{ weekly.total_scheduled }} doses)</small>
+    </div>
+  </div>
+  <div class="row g-2">
+    {% for day in weekly.days %}
+    <div class="col-6 col-md-4 col-xl">
+      <div class="mv-week-col {{ 'mv-today' if day.is_today }}">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <a href="{{ url_for('patient.medicine_schedule', date=day.date.isoformat()) }}" class="fw-bold small text-decoration-none">
+            {{ day.weekday }} · {{ day.label }}
+          </a>
+          <span class="badge bg-light text-dark border">{{ day.stats.completion_pct }}%</span>
+        </div>
+        {% if day.doses %}
+          {% for it in day.doses %}
+          <div class="small border-top pt-1 mt-1">
+            <div class="d-flex justify-content-between">
+              <span class="text-truncate fw-semibold" style="max-width: 105px;">{{ it.medicine_name }}</span>
+              <span class="badge bg-{{ 'success' if it.status == 'Taken' else ('danger' if it.status == 'Missed' else 'light') }} text-{{ 'white' if it.status in ['Taken', 'Missed'] else 'dark' }}" style="font-size: 0.65rem;">{{ it.status }}</span>
+            </div>
+            <div class="text-muted font-monospace" style="font-size: 0.72rem;">{{ it.scheduled_time_12h }} {{ tz_abbr }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="small text-muted">No doses</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Medication Dose Event History -->
+<div class="mv-card p-4">
+  <h2 class="h6 fw-bold mb-3">Medication Dose History ({{ history_events|length }} recent events)</h2>
+  {% if history_events %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Scheduled Date</th>
+          <th>Scheduled Time ({{ tz_abbr }})</th>
+          <th>Medicine &amp; Dosage</th>
+          <th>Status</th>
+          <th>Recorded Timestamp ({{ tz_label }})</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in history_events %}
+        <tr>
+          <td class="small font-monospace text-nowrap">{{ ev.scheduled_date }}</td>
+          <td class="small font-monospace text-nowrap">{{ format_hhmm_12h(ev.scheduled_time, True) }}</td>
+          <td class="small fw-semibold">{{ ev.prescription.medicine_name }} ({{ ev.prescription.dosage }})</td>
+          <td>
+            <span class="badge bg-{{ 'success' if ev.status == 'Taken' else ('danger' if ev.status == 'Missed' else 'secondary') }}-subtle text-dark">
+              {{ ev.status }}
+            </span>
+          </td>
+          <td class="small font-monospace text-nowrap">{{ format_dt_local(ev.action_at) }}</td>
+          <td class="small text-muted">{{ ev.notes }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-4 text-muted small">No dose events recorded yet. Mark a scheduled dose as Taken or Skipped above.</div>
+  {% endif %}
+</div>
+{% endblock %}

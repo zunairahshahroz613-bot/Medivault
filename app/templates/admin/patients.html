@@ -1,0 +1,80 @@
+{% extends "admin/layout.html" %}
+{% block title %}Patient Management · MediVault{% endblock %}
+{% block page_heading %}Patient Management{% endblock %}
+{% block page_subheading %}Manage patient accounts and assign primary attending doctors{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4">
+  <form method="GET" action="{{ url_for('admin.patients') }}" class="row g-2 mb-4">
+    <div class="col-md-6">
+      <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search by Patient ID, name, or email..." />
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-mv-primary w-100">Filter</button>
+    </div>
+  </form>
+
+  {% if patients %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Patient ID</th>
+          <th>Name &amp; Contact</th>
+          <th>Assigned Doctor</th>
+          <th>Records / Rx</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in patients %}
+        <tr>
+          <td><span class="mv-id-badge">{{ p.patient_uid }}</span></td>
+          <td>
+            <div class="fw-semibold">{{ p.user.full_name }}</div>
+            <small class="text-muted">{{ p.user.email }} · {{ p.phone }}</small>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.assign_patient_doctor', patient_id=p.id) }}" class="d-flex gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <select name="assigned_doctor_id" class="form-select form-select-sm" style="max-width: 190px;">
+                <option value="">— Unassigned —</option>
+                {% for doc in doctors %}
+                <option value="{{ doc.id }}" {{ 'selected' if p.assigned_doctor_id == doc.id }}>{{ doc.user.full_name }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-outline-primary btn-sm">Assign</button>
+            </form>
+          </td>
+          <td class="small">{{ p.medical_records|length }} records · {{ p.prescriptions|length }} Rx</td>
+          <td>
+            <span class="badge bg-{{ 'success' if p.user.account_status == 'active' else 'danger' }}-subtle text-dark text-uppercase">
+              {{ p.user.account_status }}
+            </span>
+          </td>
+          <td class="text-end">
+            {% if p.user.account_status == 'active' %}
+            <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=p.user.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="suspend" />
+              <button type="submit" class="btn btn-outline-warning btn-sm">Suspend</button>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=p.user.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="activate" />
+              <button type="submit" class="btn btn-outline-success btn-sm">Reactivate</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted small">No registered patients found.</div>
+  {% endif %}
+</div>
+{% endblock %}

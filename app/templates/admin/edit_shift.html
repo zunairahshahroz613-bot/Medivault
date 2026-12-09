@@ -1,0 +1,76 @@
+{% extends "admin/layout.html" %}
+{% block title %}Edit Shift · MediVault{% endblock %}
+{% block page_heading %}Edit Shift Assignment · {{ shift.doctor.user.full_name }}{% endblock %}
+{% block page_subheading %}Overlap validation enforced on save{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4" style="max-width: 760px;">
+  <form method="POST" action="{{ url_for('admin.edit_shift', shift_id=shift.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Shift Type</label>
+        <select name="shift_type" class="form-select">
+          {% for st in ['Morning', 'Evening', 'Night', 'Custom'] %}
+          <option value="{{ st }}" {{ 'selected' if shift.shift_type == st }}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Department *</label>
+        <input type="text" name="department" class="form-control bg-light" value="{{ shift.doctor.department or shift.doctor.specialization }}" readonly required title="Bound to the doctor's assigned department" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Availability Status</label>
+        <select name="availability_status" class="form-select">
+          <option value="Active" {{ 'selected' if shift.availability_status == 'Active' }}>Active</option>
+          <option value="Unavailable" {{ 'selected' if shift.availability_status == 'Unavailable' }}>Unavailable</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Start Time ({{ tz_abbr }}) *</label>
+        <input type="time" name="start_time" class="form-control" value="{{ shift.start_time }}" required />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">End Time ({{ tz_abbr }}) *</label>
+        <input type="time" name="end_time" class="form-control" value="{{ shift.end_time }}" required />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Effective From *</label>
+        <input type="date" name="effective_from" class="form-control" value="{{ shift.effective_from }}" required />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Effective To</label>
+        <input type="date" name="effective_to" class="form-control" value="{{ shift.effective_to or '' }}" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Break Start</label>
+        <input type="time" name="break_start" class="form-control" value="{{ shift.break_start }}" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Break End</label>
+        <input type="time" name="break_end" class="form-control" value="{{ shift.break_end }}" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Slot Duration (mins)</label>
+        <input type="number" name="slot_duration_minutes" class="form-control" value="{{ shift.slot_duration_minutes }}" min="15" max="120" step="15" />
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold d-block">Working Days *</label>
+        <div class="d-flex flex-wrap gap-3">
+          {% set current_days = shift.working_days.split(',') %}
+          {% for wd in weekdays %}
+          <label class="form-check-label small">
+            <input type="checkbox" class="form-check-input me-1" name="working_days" value="{{ wd }}" {{ 'checked' if wd in current_days }} /> {{ wd }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="mt-4 d-flex gap-2">
+      <button type="submit" class="btn btn-mv-primary">Save Shift Changes</button>
+      <a href="{{ url_for('admin.shifts') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

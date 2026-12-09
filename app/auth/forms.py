@@ -1,0 +1,78 @@
+from flask_wtf import FlaskForm
+from wtforms import DateField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
+from wtforms.validators import DataRequired, Email, EqualTo, Length, Optional
+
+
+class LoginForm(FlaskForm):
+    email = StringField("Email Address", validators=[DataRequired(), Email(), Length(max=180)])
+    password = PasswordField("Password", validators=[DataRequired()])
+    submit = SubmitField("Sign In")
+
+
+class RegisterForm(FlaskForm):
+    full_name = StringField("Full Name", validators=[DataRequired(), Length(min=2, max=120)])
+    email = StringField("Email Address", validators=[DataRequired(), Email(), Length(max=180)])
+    password = PasswordField(
+        "Password",
+        validators=[
+            DataRequired(),
+            Length(min=8, max=128, message="Password must be at least 8 characters."),
+        ],
+    )
+    confirm_password = PasswordField(
+        "Confirm Password",
+        validators=[
+            DataRequired(),
+            EqualTo("password", message="Passwords must match."),
+        ],
+    )
+    account_type = SelectField(
+        "Account Type",
+        choices=[("patient", "Patient"), ("doctor", "Doctor")],
+        validators=[DataRequired()],
+    )
+
+    # Patient-specific fields
+    phone = StringField("Contact Number", validators=[Optional(), Length(max=30)])
+    date_of_birth = DateField("Date of Birth", validators=[Optional()])
+    gender = SelectField(
+        "Gender",
+        choices=[
+            ("Prefer not to say", "Prefer not to say"),
+            ("Female", "Female"),
+            ("Male", "Male"),
+            ("Non-Binary", "Non-Binary"),
+            ("Other", "Other"),
+        ],
+        validators=[Optional()],
+    )
+    blood_group = SelectField(
+        "Blood Group",
+        choices=[
+            ("Unknown", "Unknown"),
+            ("O+", "O+"),
+            ("O-", "O-"),
+            ("A+", "A+"),
+            ("A-", "A-"),
+            ("B+", "B+"),
+            ("B-", "B-"),
+            ("AB+", "AB+"),
+            ("AB-", "AB-"),
+        ],
+        validators=[Optional()],
+    )
+    address = StringField("Home Address", validators=[Optional(), Length(max=255)])
+    emergency_contact = StringField("Emergency Contact", validators=[Optional(), Length(max=160)])
+    allergies = TextAreaField("Known Allergies", validators=[Optional(), Length(max=500)])
+
+    # Doctor-specific fields
+    medical_reg_number = StringField(
+        "Medical Registration Number", validators=[Optional(), Length(max=60)]
+    )
+    qualification = StringField("Qualification", validators=[Optional(), Length(max=120)])
+    specialization = StringField("Specialization", validators=[Optional(), Length(max=120)])
+    hospital_affiliation = StringField(
+        "Hospital / Clinic Affiliation", validators=[Optional(), Length(max=160)]
+    )
+
+    submit = SubmitField("Create Account")

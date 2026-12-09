@@ -1,0 +1,91 @@
+{% extends "doctor/layout.html" %}
+{% block title %}Patient Directory · MediVault{% endblock %}
+{% block page_heading %}Patient Directory{% endblock %}
+{% block page_subheading %}Search, sort, and access registered patient medical charts{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4">
+  <form method="GET" action="{{ url_for('doctor.patients') }}" class="row g-2 align-items-center mb-4">
+    <div class="col-md-6">
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Search by Patient ID (MV-P0001), name, or email..." />
+      </div>
+    </div>
+    <div class="col-md-3">
+      <select name="sort" class="form-select">
+        <option value="asc" {{ 'selected' if sort == 'asc' }}>Sort by Patient ID (A → Z)</option>
+        <option value="desc" {{ 'selected' if sort == 'desc' }}>Sort by Patient ID (Z → A)</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-mv-primary flex-grow-1">Search</button>
+      {% if q %}
+      <a href="{{ url_for('doctor.patients') }}" class="btn btn-outline-secondary">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if patients %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Patient ID</th>
+          <th>Patient Name</th>
+          <th>Email</th>
+          <th>Contact Number</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in patients %}
+        <tr>
+          <td><span class="mv-id-badge">{{ p.patient_uid }}</span></td>
+          <td>
+            <div class="fw-semibold">{{ p.user.full_name }}</div>
+            <small class="text-muted">{{ p.gender }} · Blood {{ p.blood_group }}</small>
+          </td>
+          <td class="small">{{ p.user.email }}</td>
+          <td class="small">{{ p.phone }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('doctor.patient_detail', patient_id=p.id) }}" class="btn btn-mv-primary btn-sm">
+              <i class="bi bi-folder2-open me-1"></i> View Chart
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if pagination.pages > 1 %}
+  <nav aria-label="Patient directory pagination" class="mt-3">
+    <ul class="pagination pagination-sm justify-content-end mb-0">
+      <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+        <a class="page-link" href="{{ url_for('doctor.patients', page=pagination.prev_num, q=q, sort=sort) }}">Previous</a>
+      </li>
+      {% for pnum in pagination.iter_pages() %}
+        {% if pnum %}
+        <li class="page-item {{ 'active' if pnum == pagination.page }}">
+          <a class="page-link" href="{{ url_for('doctor.patients', page=pnum, q=q, sort=sort) }}">{{ pnum }}</a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+        <a class="page-link" href="{{ url_for('doctor.patients', page=pagination.next_num, q=q, sort=sort) }}">Next</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="text-center py-5 text-muted">
+    <i class="bi bi-person-x display-5 d-block mb-2"></i>
+    No patients matched your search criteria.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "patient/layout.html" %}
+{% block title %}Emergency Assistance · MediVault{% endblock %}
+{% block page_heading %}Emergency Doctor Call &amp; Hospital Contacts{% endblock %}
+{% block page_subheading %}Immediate telephone directory for your assigned physician, on-duty doctors, and emergency services{% endblock %}
+
+{% block content %}
+<!-- Critical Emergency Disclaimer -->
+<div class="alert alert-danger border-danger shadow-sm mb-4">
+  <div class="d-flex align-items-start gap-3">
+    <i class="bi bi-exclamation-triangle-fill fs-3 text-danger"></i>
+    <div>
+      <h2 class="h6 fw-bold mb-1">Important Emergency Medical Warning</h2>
+      <p class="small mb-2">{{ emergency_contact.warning_disclaimer }}</p>
+      <div class="small fw-semibold">
+        Pressing "Call" opens your device's telephone dialer (<code>tel:</code>). MediVault does not monitor call pickup or dispatch emergency responders automatically.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- 1. Hospital Emergency Contact & India 112 -->
+  <div class="col-lg-6">
+    <div class="mv-emergency-panel p-4 h-100">
+      <h2 class="h6 fw-bold text-danger text-uppercase mb-3">
+        <i class="bi bi-hospital-fill me-1"></i> Hospital &amp; National Emergency Numbers
+      </h2>
+      <div class="mb-3">
+        <div class="fw-bold fs-5">{{ emergency_contact.hospital_name }}</div>
+        <div class="small text-muted">{{ emergency_contact.emergency_address }}</div>
+      </div>
+
+      <div class="d-grid gap-2">
+        <a href="tel:{{ emergency_contact.emergency_phone }}" class="btn btn-mv-emergency py-2 text-start d-flex justify-content-between align-items-center gap-3">
+          <span><i class="bi bi-telephone-outbound-fill me-2"></i> Call Hospital 24x7 Emergency Desk</span>
+          <span class="font-monospace text-nowrap">{{ emergency_contact.emergency_phone }}</span>
+        </a>
+        {% if emergency_contact.ambulance_phone %}
+        <a href="tel:{{ emergency_contact.ambulance_phone }}" class="btn btn-outline-danger py-2 text-start d-flex justify-content-between align-items-center gap-3 fw-semibold">
+          <span><i class="bi bi-truck-front-fill me-2"></i> Hospital Ambulance Helpline</span>
+          <span class="font-monospace text-nowrap">{{ emergency_contact.ambulance_phone }}</span>
+        </a>
+        {% endif %}
+        <a href="tel:{{ emergency_contact.national_emergency_number }}" class="btn btn-dark py-2 text-start d-flex justify-content-between align-items-center gap-3 fw-bold">
+          <span><i class="bi bi-shield-fill-exclamation text-warning me-2"></i> National Emergency Services (India)</span>
+          <span class="badge bg-warning text-dark fs-6 font-monospace">{{ emergency_contact.national_emergency_number }}</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Call Assigned Doctor -->
+  <div class="col-lg-6">
+    <div class="mv-card p-4 h-100">
+      <h2 class="h6 fw-bold text-uppercase mb-3">
+        <i class="bi bi-person-heart text-mv-primary me-1"></i> Assigned Doctor Contact
+      </h2>
+
+      {% if assigned_doctor %}
+      <div class="border rounded-3 p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <div class="fw-bold fs-5">{{ assigned_doctor.user.full_name }}</div>
+            <div class="small text-mv-primary fw-semibold">{{ assigned_doctor.specialization }} · {{ assigned_doctor.department }}</div>
+          </div>
+          <span class="badge bg-{{ 'success' if assigned_duty and assigned_duty.is_on_duty else 'secondary' }}">
+            {{ assigned_duty.status_label if assigned_duty else 'Off Duty' }}
+          </span>
+        </div>
+        <dl class="row small mb-3 g-1">
+          <dt class="col-4 text-muted">Contact Number</dt><dd class="col-8 font-monospace fw-semibold">{{ assigned_doctor.phone or 'Not registered' }}</dd>
+          <dt class="col-4 text-muted">Current Shift</dt>
+          <dd class="col-8">
+            {% if assigned_duty and assigned_duty.current_shift %}
+              {{ assigned_duty.current_shift.shift_type }} ({{ assigned_duty.shift_timing }})
+            {% else %}
+              {{ assigned_duty.shift_timing if assigned_duty else 'No active shift' }}
+            {% endif %}
+          </dd>
+        </dl>
+
+        {% if assigned_doctor.phone %}
+        <a href="tel:{{ assigned_doctor.phone }}" class="btn btn-{{ 'mv-emergency' if assigned_duty and assigned_duty.is_on_duty else 'outline-secondary' }} w-100">
+          <i class="bi bi-telephone-fill me-1"></i> Call {{ assigned_doctor.user.full_name }} ({{ assigned_doctor.phone }})
+        </a>
+        {% endif %}
+      </div>
+
+      {% if not assigned_duty or not assigned_duty.is_on_duty %}
+      <div class="alert alert-warning py-2 small mb-0">
+        <i class="bi bi-info-circle-fill me-1"></i>
+        Your assigned doctor is currently <strong>{{ assigned_duty.status_label if assigned_duty else 'Off Duty' }}</strong>. Please contact one of the currently available on-duty doctors below or call the Hospital Emergency Desk.
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="alert alert-light border small">
+        No assigned physician on file yet. Please call an on-duty physician below or the Hospital Emergency Desk.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 3. Currently Available On-Duty Doctors -->
+<div class="mv-card p-4">
+  <h2 class="h6 fw-bold mb-3">
+    <i class="bi bi-person-check-fill text-success me-1"></i> Currently Available On-Duty Doctors ({{ on_duty_doctors|length }})
+  </h2>
+  {% if on_duty_doctors %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Doctor Name</th>
+          <th>Specialization &amp; Dept</th>
+          <th>Current Shift</th>
+          <th>Contact Number</th>
+          <th>Status</th>
+          <th class="text-end">Direct Call</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in on_duty_doctors %}
+        {% set doc = entry.doctor %}
+        {% set duty = entry.duty %}
+        <tr>
+          <td class="fw-semibold">{{ doc.user.full_name }}</td>
+          <td class="small">{{ doc.specialization }} · <span class="text-muted">{{ duty.department }}</span></td>
+          <td class="small">{{ duty.current_shift.shift_type }} ({{ duty.shift_timing }})</td>
+          <td class="small font-monospace">{{ doc.phone or 'Hospital Switchboard' }}</td>
+          <td><span class="badge bg-success">On Duty</span></td>
+          <td class="text-end">
+            {% if doc.phone %}
+            <a href="tel:{{ doc.phone }}" class="btn btn-mv-emergency btn-sm">
+              <i class="bi bi-telephone-fill me-1"></i> Call Doctor
+            </a>
+            {% else %}
+            <a href="tel:{{ emergency_contact.emergency_phone }}" class="btn btn-outline-danger btn-sm">Call Desk</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-4 text-muted small">
+    No scheduled physicians are currently on active shift. Please dial the 24x7 Hospital Emergency Desk (<strong>{{ emergency_contact.emergency_phone }}</strong>) or <strong>{{ emergency_contact.national_emergency_number }}</strong>.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

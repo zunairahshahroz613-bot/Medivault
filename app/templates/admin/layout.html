@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block sidebar_links %}
+  <a class="nav-link {{ 'active' if request.endpoint == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}">
+    <i class="bi bi-speedometer2"></i> Overview
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'admin.patients' }}" href="{{ url_for('admin.patients') }}">
+    <i class="bi bi-people"></i> Patient Management
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'admin.doctors' }}" href="{{ url_for('admin.doctors') }}">
+    <i class="bi bi-person-check"></i> Doctors &amp; Approvals
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint in ['admin.shifts', 'admin.edit_shift'] }}" href="{{ url_for('admin.shifts') }}">
+    <i class="bi bi-calendar2-range"></i> Doctor Shift Management
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'admin.appointments' }}" href="{{ url_for('admin.appointments') }}">
+    <i class="bi bi-calendar-week"></i> Appointment Management
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint in ['admin.medications', 'admin.edit_medication'] }}" href="{{ url_for('admin.medications') }}">
+    <i class="bi bi-capsule"></i> Medication Management
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'admin.emergency_settings' }}" href="{{ url_for('admin.emergency_settings') }}">
+    <i class="bi bi-telephone-plus"></i> Emergency Settings
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'admin.audit_logs' }}" href="{{ url_for('admin.audit_logs') }}">
+    <i class="bi bi-shield-check"></i> Audit Logs
+  </a>
+{% endblock %}

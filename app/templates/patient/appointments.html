@@ -1,0 +1,175 @@
+{% extends "patient/layout.html" %}
+{% block title %}Appointments · MediVault{% endblock %}
+{% block page_heading %}Doctor Appointment Scheduling{% endblock %}
+{% block page_subheading %}Book, reschedule, or cancel visits strictly within available doctor working shifts{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3"><i class="bi bi-calendar-plus text-mv-primary me-1"></i> Book New Appointment</h2>
+      <form method="POST" action="{{ url_for('patient.appointments') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="book" />
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Select Doctor &amp; Specialization *</label>
+          <select name="doctor_id" id="appt-doctor-select" class="form-select" required>
+            {% for doc in doctors %}
+            <option value="{{ doc.id }}" {{ 'selected' if doc.id == preselect_doc_id }}>
+              {{ doc.user.full_name }} · {{ doc.specialization }} ({{ doc.department }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Available Shift Dates *</label>
+          <select name="appointment_date" id="appt-date-select" class="form-select" required>
+            {% if initial_dates %}
+              {% for d in initial_dates %}
+              <option value="{{ d.date }}" {{ 'selected' if d.date == selected_date_str }}>{{ d.label }} ({{ d.slot_count }} slots)</option>
+              {% endfor %}
+            {% else %}
+              <option value="">No shift dates available (next 14 days)</option>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Available Time Slot ({{ tz_label }}) *</label>
+          <select name="appointment_time" id="appt-slot-select" class="form-select" required>
+            {% if initial_slots %}
+              {% for s in initial_slots %}
+              <option value="{{ s.time }}">{{ s.label }} ({{ s.shift_type }} Shift · {{ s.department }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="">No available working shift slots on this date</option>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Visit Mode</label>
+          <select name="visit_type" class="form-select">
+            <option value="In-Person">In-Person</option>
+            <option value="Telehealth">Telehealth</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Reason for Visit *</label>
+          <input type="text" name="reason" class="form-control" required placeholder="e.g. Cardiology follow-up" />
+        </div>
+
+        <button type="submit" class="btn btn-mv-primary w-100">Book Appointment Slot</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8 d-grid gap-4">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Upcoming Appointments ({{ upcoming_appointments|length }})</h2>
+      {% if upcoming_appointments %}
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Date &amp; Slot ({{ tz_abbr }})</th><th>Doctor</th><th>Type</th><th>Reason</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for appt in upcoming_appointments %}
+            <tr>
+              <td class="text-nowrap">
+                <strong>{{ appt.appointment_date }}</strong><br>
+                <small class="text-muted font-monospace">{{ format_hhmm_12h(appt.appointment_time, True) }}</small>
+              </td>
+              <td>
+                <div class="fw-semibold">{{ appt.doctor.user.full_name }}</div>
+                <small class="text-muted">{{ appt.doctor.specialization }}</small>
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ appt.visit_type }}</span></td>
+              <td class="small">{{ appt.reason }}</td>
+              <td><span class="badge bg-{{ 'success' if appt.status == 'Confirmed' else 'warning' }}-subtle text-dark">{{ appt.status }}</span></td>
+              <td class="text-end">
+                <div class="d-flex gap-1 justify-content-end">
+                  <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#reschedModal{{ appt.id }}">
+                    Reschedule
+                  </button>
+                  <form method="POST" action="{{ url_for('patient.appointments') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <input type="hidden" name="action" value="cancel" />
+                    <input type="hidden" name="appointment_id" value="{{ appt.id }}" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% for appt in upcoming_appointments %}
+      <div class="modal fade" id="reschedModal{{ appt.id }}" tabindex="-1" data-reschedule-doctor="{{ appt.doctor_id }}" data-reschedule-appt="{{ appt.id }}" aria-hidden="true">
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <form method="POST" action="{{ url_for('patient.appointments') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="reschedule" />
+              <input type="hidden" name="appointment_id" value="{{ appt.id }}" />
+              <div class="modal-header">
+                <h5 class="modal-title fw-bold">Reschedule with {{ appt.doctor.user.full_name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">New Date *</label>
+                  <input type="date" name="new_date" class="form-control reschedule-date-input" min="{{ today_str }}" value="{{ appt.appointment_date.isoformat() }}" required />
+                </div>
+                <div class="mb-0">
+                  <label class="form-label small fw-semibold">New Available Slot *</label>
+                  <select name="new_time" class="form-select reschedule-slot-select" required>
+                    <option value="">Select date to load slots...</option>
+                  </select>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-mv-primary">Confirm Reschedule</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="text-center py-4 text-muted small">No upcoming appointments scheduled.</div>
+      {% endif %}
+    </div>
+
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Previous &amp; Inactive Appointments ({{ previous_appointments|length }})</h2>
+      {% if previous_appointments %}
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Date &amp; Time ({{ tz_abbr }})</th><th>Doctor</th><th>Reason</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for appt in previous_appointments %}
+            <tr>
+              <td class="small font-monospace text-nowrap">{{ appt.appointment_date }} {{ format_hhmm_12h(appt.appointment_time, True) }}</td>
+              <td class="small">{{ appt.doctor.user.full_name }}</td>
+              <td class="small">{{ appt.reason }}</td>
+              <td>
+                <span class="badge bg-{{ 'success' if appt.status == 'Completed' else 'secondary' }}-subtle text-dark">{{ appt.status }}</span>
+                {% if appt.rejection_reason %}<div class="small text-danger">{{ appt.rejection_reason }}</div>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-3 text-muted small">No past appointments recorded.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

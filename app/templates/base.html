@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}MediVault · Smart Digital Healthcare Records{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/medivault.css') }}" />
+</head>
+<body data-user-role="{{ current_user.role if current_user.is_authenticated else '' }}">
+  {% if current_user.is_authenticated and not hide_shell %}
+  <div class="mv-wrapper">
+    <!-- Desktop Sidebar -->
+    <aside class="mv-sidebar">
+      <a href="{{ url_for('index') }}" class="mv-brand">
+        <div class="mv-brand-icon"><i class="bi bi-shield-plus"></i></div>
+        <div>
+          <div class="fw-bold fs-5 lh-1">MediVault</div>
+          <small class="text-white-50">Healthcare EHR</small>
+        </div>
+      </a>
+
+      <nav class="nav flex-column mv-nav flex-grow-1">
+        {% block sidebar_links %}{% endblock %}
+      </nav>
+
+      <div class="pt-3 border-top border-white border-opacity-10">
+        <div class="small text-white-50 px-2 mb-2">
+          <i class="bi bi-lock-fill text-info me-1"></i> Role: <strong class="text-white text-uppercase">{{ current_user.role }}</strong>
+        </div>
+        <form method="POST" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-outline-light btn-sm w-100" data-no-loading="1">
+            <i class="bi bi-box-arrow-right me-1"></i> Sign Out
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start text-bg-dark" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+      <div class="offcanvas-header border-bottom border-secondary">
+        <h5 class="offcanvas-title" id="mobileSidebarLabel"><i class="bi bi-shield-plus text-info me-2"></i>MediVault</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+      </div>
+      <div class="offcanvas-body d-flex flex-column">
+        <nav class="nav flex-column mv-nav flex-grow-1">
+          {{ self.sidebar_links() }}
+        </nav>
+        <form method="POST" action="{{ url_for('auth.logout') }}" class="mt-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-outline-light btn-sm w-100" data-no-loading="1">Sign Out</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="mv-main">
+      <header class="mv-topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div>
+            <h1 class="h5 mb-0 fw-bold">{% block page_heading %}Dashboard{% endblock %}</h1>
+            <small class="text-muted">{% block page_subheading %}Centralized digital health platform{% endblock %}</small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+          <span class="badge bg-light text-secondary border d-none d-md-inline-flex align-items-center gap-1" title="Configured clinical timezone">
+            <i class="bi bi-clock"></i> {{ tz_label }}
+          </span>
+          {% if current_user.role == 'patient' %}
+          <a href="{{ url_for('patient.reminders') }}" class="btn btn-outline-primary btn-sm position-relative" title="Medicine & Appointment Reminders">
+            <i class="bi bi-bell"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger mv-unread-badge {{ 'd-none' if not unread_notification_count }}">
+              {{ unread_notification_count }}
+            </span>
+          </a>
+          {% endif %}
+          <div class="text-end d-none sm-block d-sm-block">
+            <div class="fw-semibold small">{{ current_user.full_name }}</div>
+            <div class="text-muted" style="font-size: 0.75rem;">{{ current_user.email }}</div>
+          </div>
+          <span class="badge rounded-pill text-bg-primary text-uppercase px-3 py-2">{{ current_user.role }}</span>
+        </div>
+      </header>
+
+      <main class="mv-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show shadow-sm" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% else %}
+    {% block auth_content %}{% endblock %}
+  {% endif %}
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

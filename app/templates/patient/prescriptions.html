@@ -1,0 +1,69 @@
+{% extends "patient/layout.html" %}
+{% block title %}Prescriptions · MediVault{% endblock %}
+{% block page_heading %}Prescriptions{% endblock %}
+{% block page_subheading %}Read-only clinical prescriptions automatically linked to your Medicine Schedule{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h6 fw-bold mb-0">My Prescribed Medications ({{ prescriptions|length }})</h2>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-light text-secondary border"><i class="bi bi-lock me-1"></i>Read-Only Clinical Order</span>
+      <a href="{{ url_for('patient.medicine_schedule') }}" class="btn btn-mv-primary btn-sm">
+        <i class="bi bi-calendar2-heart me-1"></i> View Daily Schedule
+      </a>
+    </div>
+  </div>
+
+  {% if prescriptions %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Medicine &amp; Dosage</th>
+          <th>Frequency &amp; Times</th>
+          <th>Start → End Date</th>
+          <th>Special Instructions</th>
+          <th>Prescribing Doctor</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rx in prescriptions %}
+        <tr>
+          <td>
+            <div class="fw-bold">{{ rx.medicine_name }}</div>
+            <small class="text-muted">{{ rx.dosage }} · v{{ rx.version_number or 1 }}</small>
+          </td>
+          <td>
+            <div>{{ rx.frequency }}</div>
+            <div class="mt-1">
+              {% for t in (rx.administration_times or '08:00').split(',') %}
+                <span class="badge bg-info-subtle text-info-emphasis font-monospace">{{ format_hhmm_12h(t, True) }}</span>
+              {% endfor %}
+            </div>
+          </td>
+          <td class="small font-monospace text-nowrap">
+            {{ rx.start_date or rx.prescription_date }} → {{ rx.end_date or rx.duration }}
+            <div class="text-muted">Duration: {{ rx.duration }}</div>
+          </td>
+          <td class="small">{{ rx.instructions or 'Follow standard label instructions.' }}</td>
+          <td class="small">{{ rx.doctor.user.full_name }}</td>
+          <td>
+            <span class="badge rounded-pill bg-{{ 'success' if rx.status == 'Active' else ('secondary' if rx.status == 'Completed' else 'danger') }}-subtle text-dark">
+              {{ rx.status }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted">
+    <i class="bi bi-capsule display-5 d-block mb-2"></i>
+    No prescriptions found on your record.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

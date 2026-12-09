@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block sidebar_links %}
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.dashboard' }}" href="{{ url_for('patient.dashboard') }}">
+    <i class="bi bi-speedometer2"></i> Dashboard
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.medicine_schedule' }}" href="{{ url_for('patient.medicine_schedule') }}">
+    <i class="bi bi-calendar2-heart"></i> Medicine Schedule
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.reminders' }}" href="{{ url_for('patient.reminders') }}">
+    <i class="bi bi-bell"></i> Medicine Reminders
+    <span class="badge rounded-pill bg-danger ms-auto mv-unread-badge {{ 'd-none' if not unread_notification_count }}">{{ unread_notification_count }}</span>
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.appointments' }}" href="{{ url_for('patient.appointments') }}">
+    <i class="bi bi-calendar-check"></i> Appointments
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.available_doctors' }}" href="{{ url_for('patient.available_doctors') }}">
+    <i class="bi bi-person-check"></i> Available Doctors
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.prescriptions' }}" href="{{ url_for('patient.prescriptions') }}">
+    <i class="bi bi-capsule"></i> Prescriptions
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.medical_history' }}" href="{{ url_for('patient.medical_history') }}">
+    <i class="bi bi-journal-medical"></i> Medical Records
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.reports' }}" href="{{ url_for('patient.reports') }}">
+    <i class="bi bi-file-earmark-medical"></i> Medical Reports
+  </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'patient.profile' }}" href="{{ url_for('patient.profile') }}">
+    <i class="bi bi-person-vcard"></i> My Profile
+  </a>
+  <hr class="border-secondary my-2" />
+  <a class="nav-link text-warning fw-semibold {{ 'active' if request.endpoint == 'patient.emergency' }}" href="{{ url_for('patient.emergency') }}">
+    <i class="bi bi-telephone-outbound-fill text-danger"></i> Emergency Assistance
+  </a>
+{% endblock %}

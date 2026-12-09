@@ -1,0 +1,39 @@
+{% extends "admin/layout.html" %}
+{% block title %}Emergency Contact Settings · MediVault{% endblock %}
+{% block page_heading %}Hospital Emergency Contact Settings{% endblock %}
+{% block page_subheading %}Configure emergency helpline numbers and safety disclaimers displayed in the Patient Portal{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4" style="max-width: 760px;">
+  <form method="POST" action="{{ url_for('admin.emergency_settings') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label small fw-semibold">Hospital Name *</label>
+        <input type="text" name="hospital_name" class="form-control" required value="{{ contact.hospital_name }}" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">National Emergency Services (India) *</label>
+        <input type="text" name="national_emergency_number" class="form-control font-monospace" required value="{{ contact.national_emergency_number }}" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">24x7 Hospital Emergency Phone *</label>
+        <input type="text" name="emergency_phone" class="form-control font-monospace" required value="{{ contact.emergency_phone }}" />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Hospital Ambulance Helpline</label>
+        <input type="text" name="ambulance_phone" class="form-control font-monospace" value="{{ contact.ambulance_phone }}" />
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Emergency Wing Address</label>
+        <input type="text" name="emergency_address" class="form-control" value="{{ contact.emergency_address }}" />
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Mandatory Emergency Safety Disclaimer</label>
+        <textarea name="warning_disclaimer" class="form-control" rows="3">{{ contact.warning_disclaimer }}</textarea>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-mv-primary mt-4">Save Emergency Settings</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "admin/layout.html" %}
+{% block title %}Doctors & Approvals · MediVault{% endblock %}
+{% block page_heading %}Doctor Management &amp; Credential Approvals{% endblock %}
+{% block page_subheading %}Verify registrations, update department/contact info, and manage clinician access{% endblock %}
+
+{% block content %}
+<div class="mv-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div class="btn-group btn-group-sm" role="group">
+      <a href="{{ url_for('admin.doctors', status='all') }}" class="btn btn-{{ 'primary' if status_filter == 'all' else 'outline-secondary' }}">All Doctors</a>
+      <a href="{{ url_for('admin.doctors', status='pending') }}" class="btn btn-{{ 'warning' if status_filter == 'pending' else 'outline-secondary' }}">Pending</a>
+      <a href="{{ url_for('admin.doctors', status='approved') }}" class="btn btn-{{ 'success' if status_filter == 'approved' else 'outline-secondary' }}">Approved</a>
+      <a href="{{ url_for('admin.doctors', status='rejected') }}" class="btn btn-{{ 'danger' if status_filter == 'rejected' else 'outline-secondary' }}">Rejected</a>
+    </div>
+    <a href="{{ url_for('admin.shifts') }}" class="btn btn-mv-primary btn-sm">
+      <i class="bi bi-calendar2-range me-1"></i> Assign Shifts &amp; Roster
+    </a>
+  </div>
+
+  {% if doctors %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Physician</th>
+          <th>Reg. &amp; Specialty</th>
+          <th>Department &amp; Phone</th>
+          <th>Duty / Approval</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in doctors %}
+        {% set duty = duty_map.get(doc.id) %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ doc.user.full_name }}</div>
+            <small class="text-muted">{{ doc.user.email }}</small>
+          </td>
+          <td class="small">
+            <code>{{ doc.medical_reg_number }}</code><br>
+            {{ doc.qualification }} · <strong>{{ doc.specialization }}</strong>
+          </td>
+          <td class="small">
+            <form method="POST" action="{{ url_for('admin.update_doctor_info', doctor_id=doc.id) }}" class="d-flex flex-wrap gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="text" name="department" value="{{ doc.department }}" class="form-control form-control-sm" style="width: 130px;" placeholder="Dept" />
+              <input type="text" name="phone" value="{{ doc.phone }}" class="form-control form-control-sm" style="width: 130px;" placeholder="+91-..." />
+              <button type="submit" class="btn btn-outline-secondary btn-sm">Save</button>
+            </form>
+          </td>
+          <td>
+            <span class="badge bg-{{ 'success' if doc.approval_status == 'approved' else ('warning' if doc.approval_status == 'pending' else 'danger') }}-subtle text-dark text-uppercase">
+              {{ doc.approval_status }}
+            </span>
+            {% if duty and doc.approval_status == 'approved' %}
+              <span class="badge bg-{{ 'success' if duty.is_on_duty else 'secondary' }}-subtle text-dark ms-1">{{ duty.status_label }}</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="d-flex flex-wrap gap-1 justify-content-end">
+              {% if doc.approval_status == 'pending' %}
+                <form method="POST" action="{{ url_for('admin.approve_doctor', doctor_id=doc.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.reject_doctor', doctor_id=doc.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                </form>
+              {% elif doc.user.account_status == 'active' %}
+                <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=doc.user.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="action" value="suspend" />
+                  <button type="submit" class="btn btn-outline-warning btn-sm">Suspend</button>
+                </form>
+              {% elif doc.user.account_status == 'suspended' %}
+                <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=doc.user.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="action" value="activate" />
+                  <button type="submit" class="btn btn-outline-success btn-sm">Reactivate</button>
+                </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted small">No doctor accounts match this filter.</div>
+  {% endif %}
+</div>
+{% endblock %}

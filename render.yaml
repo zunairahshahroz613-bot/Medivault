@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: medivault-web
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: flask --app wsgi.py bootstrap-admin && gunicorn --workers 2 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /auth/login
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: medivault-db
+          property: connectionString
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: MEDIVAULT_DEMO_MODE
+        value: "false"
+      - key: MEDIVAULT_AUTO_SEED
+        value: "false"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+
+databases:
+  - name: medivault-db
+    databaseName: medivault
+    user: medivault
+    plan: free

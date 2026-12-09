@@ -1,0 +1,75 @@
+{% extends "admin/layout.html" %}
+{% block title %}Edit Medication · MediVault{% endblock %}
+{% block page_heading %}Edit Prescription · {{ rx.patient.user.full_name }} ({{ rx.patient.patient_uid }}){% endblock %}
+{% block page_subheading %}Version v{{ rx.version_number or 1 }} · Archives prior version automatically{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="mv-card p-4">
+      <form method="POST" action="{{ url_for('admin.edit_medication', rx_id=rx.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Medicine Name *</label>
+            <input type="text" name="medicine_name" class="form-control" required value="{{ rx.medicine_name }}" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Dosage *</label>
+            <input type="text" name="dosage" class="form-control" required value="{{ rx.dosage }}" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Frequency *</label>
+            <input type="text" name="frequency" class="form-control" required value="{{ rx.frequency }}" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Administration Times (HH:MM {{ tz_abbr }}) *</label>
+            <input type="text" name="administration_times" class="form-control" required value="{{ rx.administration_times }}" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Duration *</label>
+            <input type="text" name="duration" class="form-control" required value="{{ rx.duration }}" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Start Date *</label>
+            <input type="date" name="start_date" class="form-control" required value="{{ rx.start_date or rx.prescription_date }}" />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">End Date</label>
+            <input type="date" name="end_date" class="form-control" value="{{ rx.end_date or '' }}" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Status</label>
+            <select name="status" class="form-select">
+              {% for st in ['Active', 'Completed', 'Discontinued'] %}
+              <option value="{{ st }}" {{ 'selected' if rx.status == st }}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Special Instructions</label>
+            <textarea name="instructions" class="form-control" rows="2">{{ rx.instructions }}</textarea>
+          </div>
+        </div>
+        <div class="mt-4 d-flex gap-2">
+          <button type="submit" class="btn btn-mv-primary">Save &amp; Sync Patient Schedule</button>
+          <a href="{{ url_for('admin.medications') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="mv-card p-4">
+      <h2 class="h6 fw-bold mb-3">Archived Revisions ({{ rx.versions|length }})</h2>
+      {% for ver in rx.versions %}
+      <div class="border rounded-3 p-2 mb-2 bg-light small">
+        <strong>v{{ ver.version_number }}</strong> · {{ ver.medicine_name }} ({{ ver.dosage }}) · <code>{{ ver.administration_times }} {{ tz_abbr }}</code>
+        <div class="text-muted" style="font-size: 0.74rem;">Archived {{ format_dt_local(ver.changed_at) }}</div>
+      </div>
+      {% else %}
+      <div class="small text-muted">No previous revisions archived yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

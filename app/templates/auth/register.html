@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Register · MediVault{% endblock %}
+
+{% block auth_content %}
+<div class="mv-auth-bg">
+  <div class="mv-card p-4 p-md-5" style="max-width: 720px; width: 100%;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <span class="badge bg-info-subtle text-info-emphasis mb-1">Account Registration</span>
+        <h1 class="h4 fw-bold mb-0">Create Your MediVault Account</h1>
+      </div>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Sign In
+      </a>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ 'danger' if category == 'error' else category }} py-2 small" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.register') }}" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">{{ form.full_name.label.text }} *</label>
+          {{ form.full_name(class="form-control", placeholder="Full legal name") }}
+          {% for err in form.full_name.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">{{ form.email.label.text }} *</label>
+          {{ form.email(class="form-control", placeholder="email@example.com") }}
+          {% for err in form.email.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">{{ form.account_type.label.text }} *</label>
+          {{ form.account_type(class="form-select", id="account_type") }}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">{{ form.password.label.text }} *</label>
+          {{ form.password(class="form-control", placeholder="Min 8 characters") }}
+          {% for err in form.password.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">{{ form.confirm_password.label.text }} *</label>
+          {{ form.confirm_password(class="form-control", placeholder="Repeat password") }}
+          {% for err in form.confirm_password.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <!-- Patient Fields -->
+      <div id="patient-fields-section" class="mt-4 pt-3 border-top">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 fw-bold mb-0 text-mv-primary"><i class="bi bi-person-badge me-1"></i> Patient Profile Details</h2>
+          <span class="badge bg-success-subtle text-success-emphasis">Active immediately · Auto-generates MV-Pxxxx ID</span>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Contact Number *</label>
+            {{ form.phone(class="form-control", placeholder="+1 (555) 123-4567") }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Date of Birth</label>
+            {{ form.date_of_birth(class="form-control", type="date") }}
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Gender</label>
+            {{ form.gender(class="form-select") }}
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Blood Group</label>
+            {{ form.blood_group(class="form-select") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Home Address</label>
+            {{ form.address(class="form-control", placeholder="Street, City, State") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Emergency Contact</label>
+            {{ form.emergency_contact(class="form-control", placeholder="Name & Phone") }}
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Known Allergies</label>
+            {{ form.allergies(class="form-control", rows="2", placeholder="e.g. Penicillin, Peanuts (or leave blank)") }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Doctor Fields -->
+      <div id="doctor-fields-section" class="mt-4 pt-3 border-top d-none">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 fw-bold mb-0 text-mv-teal"><i class="bi bi-award me-1"></i> Physician Credentials</h2>
+          <span class="badge bg-warning-subtle text-warning-emphasis">Requires Admin Approval</span>
+        </div>
+        <div class="alert alert-warning py-2 small">
+          Doctor accounts start in <strong>PENDING</strong> status and cannot access patient records until verified by an administrator.
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Medical Registration Number *</label>
+            {{ form.medical_reg_number(class="form-control", placeholder="e.g. MD-654321") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Qualification *</label>
+            {{ form.qualification(class="form-control", placeholder="e.g. MBBS, MD") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Specialization *</label>
+            {{ form.specialization(class="form-control", placeholder="e.g. Cardiology, Pediatrics") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Hospital / Clinic Affiliation</label>
+            {{ form.hospital_affiliation(class="form-control", placeholder="MediVault General Hospital") }}
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-mv-primary w-100 py-2 mt-4">
+        <i class="bi bi-person-check me-1"></i> Complete Registration
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
