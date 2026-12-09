@@ -437,7 +437,7 @@ def edit_prescription(rx_id: int):
             f"doctor:edit-prescription:{rx.id}",
             request.form.get("webauthn_grant", ""),
         ):
-            flash("Confirm this prescription change with your registered device passkey first.", "danger")
+            flash("Confirm this prescription change with Face ID or Fingerprint first.", "danger")
             return redirect(url_for("doctor.edit_prescription", rx_id=rx.id))
 
         # Snapshot previous prescription version before modifying
