@@ -396,11 +396,31 @@ def forgot_password(portal: str = "patient"):
         return redirect_for_user(current_user)
 
     form = ForgotPasswordForm()
+    recovery_demo_mode = current_app.config.get("ENV_MODE") != "production"
     demo_admin_hint = bool(
         portal == "admin"
         and current_app.config.get("DEMO_MODE", False)
         and not current_app.config.get("ADMIN_SETUP_TOKEN")
     )
+
+    # Knowledge-based answers such as a patient ID + phone number or a doctor's
+    # registration details are not strong enough to reset real health accounts.
+    # Keep that shortcut available only in local/demo environments; production
+    # recovery must use a previously registered WebAuthn passkey.
+    if request.method == "POST" and not recovery_demo_mode:
+        flash(
+            "For account safety, production password recovery requires a passkey already registered to your account. "
+            "If you do not have one, contact your system administrator through a trusted channel.",
+            "warning",
+        )
+        return render_template(
+            "auth/forgot_password.html",
+            form=form,
+            portal=portal,
+            meta=PORTAL_META[portal],
+            demo_admin_hint=demo_admin_hint,
+            recovery_demo_mode=False,
+        )
 
     if form.validate_on_submit():
         email = form.email.data.strip().lower()
@@ -455,6 +475,7 @@ def forgot_password(portal: str = "patient"):
                 portal=portal,
                 meta=PORTAL_META[portal],
                 demo_admin_hint=demo_admin_hint,
+                recovery_demo_mode=recovery_demo_mode,
             )
 
         raw_token = _issue_password_reset_token(user)
@@ -474,6 +495,7 @@ def forgot_password(portal: str = "patient"):
         portal=portal,
         meta=PORTAL_META[portal],
         demo_admin_hint=demo_admin_hint,
+        recovery_demo_mode=recovery_demo_mode,
     )
 
 
