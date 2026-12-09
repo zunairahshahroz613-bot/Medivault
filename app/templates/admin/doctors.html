@@ -60,13 +60,16 @@
           <td class="text-end">
             <div class="d-flex flex-wrap gap-1 justify-content-end">
               {% if doc.approval_status == 'pending' %}
-                <form method="POST" action="{{ url_for('admin.approve_doctor', doctor_id=doc.id) }}">
+                <form method="POST" action="{{ url_for('admin.approve_doctor', doctor_id=doc.id) }}" class="d-inline-flex flex-wrap gap-1 align-items-center">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                   <input type="hidden" name="webauthn_grant" value="" />
-                  <div class="webauthn-stepup-error small text-danger" role="alert"></div>
-                  <button type="submit" class="btn btn-success btn-sm" data-no-loading="1" data-stepup-purpose="admin:approve-doctor:{{ doc.id }}">
-                    <i class="bi bi-fingerprint me-1"></i> Approve with fingerprint
+                  <button type="submit" class="btn btn-success btn-sm" data-no-loading="1" data-stepup-purpose="admin:approve-doctor:{{ doc.id }}" data-biometric-method="fingerprint">
+                    <i class="bi bi-fingerprint me-1"></i> Fingerprint
                   </button>
+                  <button type="submit" class="btn btn-mv-teal btn-sm" data-no-loading="1" data-stepup-purpose="admin:approve-doctor:{{ doc.id }}" data-biometric-method="face_id">
+                    <i class="bi bi-person-bounding-box me-1"></i> Face ID
+                  </button>
+                  <div class="webauthn-stepup-error small text-danger w-100" role="alert"></div>
                 </form>
               {% endif %}
               {% if doc.approval_status == 'pending' %}

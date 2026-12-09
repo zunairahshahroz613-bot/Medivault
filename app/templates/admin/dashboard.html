@@ -1,58 +1,55 @@
 {% extends "admin/layout.html" %}
 {% block title %}Admin Dashboard · MediVault{% endblock %}
-{% block page_heading %}Administrator Dashboard{% endblock %}
-{% block page_subheading %}Hospital shift rosters, physician approvals, appointments, medications &amp; security audit{% endblock %}
+{% block page_heading %}Admin Overview{% endblock %}
+{% block page_subheading %}Manage doctor approvals, shifts, and patient records{% endblock %}
 
 {% block content %}
-{% if active_demo_accounts %}
-<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 small shadow-sm mb-4">
-  <div>
-    <strong><i class="bi bi-shield-exclamation me-1"></i> Pre-Deployment Account Review:</strong>
-    {{ active_demo_accounts|length }} active synthetic demo/test account{{ '' if active_demo_accounts|length == 1 else 's' }}
-    (<code>@medivault.health</code> / <code>@example.com</code>) detected in this database.
-    {% if not demo_mode %}Quick-fill login buttons are disabled; review or suspend synthetic accounts before public deployment.{% else %}Development/Demo Mode is currently active.{% endif %}
-  </div>
+{% if active_demo_accounts and demo_mode %}
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 small mb-4">
+  <span><i class="bi bi-info-circle me-1"></i> Demo Mode active ({{ active_demo_accounts|length }} sample accounts loaded).</span>
   <div class="d-flex gap-2">
-    <a href="{{ url_for('admin.doctors') }}" class="btn btn-outline-dark btn-sm">Review Doctors</a>
-    <a href="{{ url_for('admin.patients') }}" class="btn btn-outline-dark btn-sm">Review Patients</a>
+    <a href="{{ url_for('admin.doctors') }}" class="btn btn-outline-dark btn-sm">Doctors</a>
+    <a href="{{ url_for('admin.patients') }}" class="btn btn-outline-dark btn-sm">Patients</a>
   </div>
 </div>
 {% endif %}
+
+<!-- Clean Summary Stats -->
 <div class="row g-3 mb-4">
-  <div class="col-md-6 col-xl-3">
+  <div class="col-sm-6 col-xl-3">
     <div class="mv-stat-card d-flex align-items-center justify-content-between">
       <div>
-        <div class="small text-muted fw-semibold text-uppercase">Pending Doctors</div>
+        <div class="small text-muted fw-semibold">Pending Approvals</div>
         <div class="fs-3 fw-bold mt-1 text-warning">{{ pending_doctors|length }}</div>
-        <div class="small text-muted">{{ approved_doctors }} approved clinicians</div>
+        <div class="small text-muted">{{ approved_doctors }} approved doctors</div>
       </div>
       <div class="mv-stat-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-hourglass-split"></i></div>
     </div>
   </div>
-  <div class="col-md-6 col-xl-3">
+  <div class="col-sm-6 col-xl-3">
     <div class="mv-stat-card d-flex align-items-center justify-content-between">
       <div>
-        <div class="small text-muted fw-semibold text-uppercase">On Duty Right Now</div>
+        <div class="small text-muted fw-semibold">On Duty Now</div>
         <div class="fs-3 fw-bold mt-1 text-success">{{ on_duty_now|length }}</div>
-        <div class="small text-muted">{{ active_shifts }} active shift assignments</div>
+        <div class="small text-muted">{{ active_shifts }} active shifts</div>
       </div>
       <div class="mv-stat-icon bg-success-subtle text-success"><i class="bi bi-broadcast"></i></div>
     </div>
   </div>
-  <div class="col-md-6 col-xl-3">
+  <div class="col-sm-6 col-xl-3">
     <div class="mv-stat-card d-flex align-items-center justify-content-between">
       <div>
-        <div class="small text-muted fw-semibold text-uppercase">Registered Patients</div>
+        <div class="small text-muted fw-semibold">Patients</div>
         <div class="fs-3 fw-bold mt-1 text-mv-primary">{{ total_patients }}</div>
-        <div class="small text-muted">{{ suspended_users }} suspended accounts</div>
+        <div class="small text-muted">{{ suspended_users }} suspended</div>
       </div>
       <div class="mv-stat-icon bg-primary-subtle text-primary"><i class="bi bi-people"></i></div>
     </div>
   </div>
-  <div class="col-md-6 col-xl-3">
+  <div class="col-sm-6 col-xl-3">
     <div class="mv-stat-card d-flex align-items-center justify-content-between">
       <div>
-        <div class="small text-muted fw-semibold text-uppercase">Appointments</div>
+        <div class="small text-muted fw-semibold">Appointments</div>
         <div class="fs-3 fw-bold mt-1">{{ total_appointments }}</div>
         <div class="small text-muted">{{ total_prescriptions }} prescriptions</div>
       </div>
@@ -61,68 +58,98 @@
   </div>
 </div>
 
+<!-- Quick Actions Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <a href="{{ url_for('admin.doctors') }}" class="mv-quick-tile">
+      <i class="bi bi-person-check text-mv-primary fs-5"></i>
+      <span>Doctors &amp; Approvals</span>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="{{ url_for('admin.shifts') }}" class="mv-quick-tile">
+      <i class="bi bi-calendar2-range text-mv-teal fs-5"></i>
+      <span>Manage Shifts</span>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="{{ url_for('admin.emergency_settings') }}" class="mv-quick-tile">
+      <i class="bi bi-telephone-plus text-danger fs-5"></i>
+      <span>Emergency Numbers</span>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="{{ url_for('auth.security_settings') }}" class="mv-quick-tile">
+      <i class="bi bi-person-bounding-box text-mv-primary fs-5"></i>
+      <span>Face ID &amp; Fingerprint</span>
+    </a>
+  </div>
+</div>
+
 <div class="row g-4">
   <div class="col-lg-6 d-grid gap-4">
     <div class="mv-card p-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h6 fw-bold mb-0">Pending Doctor Registrations ({{ pending_doctors|length }})</h2>
-        <a href="{{ url_for('admin.doctors', status='pending') }}" class="btn btn-outline-secondary btn-sm">Manage All</a>
+        <h2 class="h6 fw-bold mb-0">Pending Doctor Approvals ({{ pending_doctors|length }})</h2>
+        <a href="{{ url_for('admin.doctors', status='pending') }}" class="btn btn-outline-secondary btn-sm">View All</a>
       </div>
       {% if pending_doctors %}
       <div class="d-grid gap-3">
         {% for doc in pending_doctors %}
-        <div class="border rounded-3 p-3 bg-light bg-opacity-50">
+        <div class="border rounded-3 p-3 bg-light">
           <div class="d-flex justify-content-between align-items-start gap-2">
             <div>
               <div class="fw-bold">{{ doc.user.full_name }}</div>
-              <div class="small text-muted">{{ doc.user.email }}</div>
-              <div class="small mt-1">
-                <code>{{ doc.medical_reg_number }}</code> · {{ doc.qualification }} · <strong>{{ doc.specialization }}</strong>
-              </div>
+              <div class="small text-muted">{{ doc.user.email }} · <code>{{ doc.medical_reg_number }}</code> · {{ doc.specialization }}</div>
             </div>
             <span class="badge bg-warning-subtle text-warning-emphasis">Pending</span>
           </div>
-          <div class="d-flex gap-2 mt-3">
-            <form method="POST" action="{{ url_for('admin.approve_doctor', doctor_id=doc.id) }}">
+          <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+            <form method="POST" action="{{ url_for('admin.approve_doctor', doctor_id=doc.id) }}" class="d-inline-flex flex-wrap gap-2 align-items-center">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <input type="hidden" name="webauthn_grant" value="" />
               <input type="hidden" name="next" value="{{ url_for('admin.dashboard') }}" />
-              <div class="webauthn-stepup-error small text-danger" role="alert"></div>
-              <button type="submit" class="btn btn-success btn-sm" data-no-loading="1" data-stepup-purpose="admin:approve-doctor:{{ doc.id }}"><i class="bi bi-fingerprint me-1"></i> Approve with fingerprint</button>
+              <button type="submit" class="btn btn-success btn-sm" data-no-loading="1" data-stepup-purpose="admin:approve-doctor:{{ doc.id }}" data-biometric-method="fingerprint">
+                <i class="bi bi-fingerprint me-1"></i> Approve (Fingerprint)
+              </button>
+              <button type="submit" class="btn btn-mv-teal btn-sm" data-no-loading="1" data-stepup-purpose="admin:approve-doctor:{{ doc.id }}" data-biometric-method="face_id">
+                <i class="bi bi-person-bounding-box me-1"></i> Approve (Face ID)
+              </button>
+              <div class="webauthn-stepup-error small text-danger w-100" role="alert"></div>
             </form>
             <form method="POST" action="{{ url_for('admin.reject_doctor', doctor_id=doc.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <input type="hidden" name="next" value="{{ url_for('admin.dashboard') }}" />
-              <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-x-lg me-1"></i> Reject</button>
+              <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
             </form>
           </div>
         </div>
         {% endfor %}
       </div>
       {% else %}
-      <div class="text-center py-3 text-muted small">No pending physician applications.</div>
+      <div class="text-center py-3 text-muted small">No pending doctor approvals right now.</div>
       {% endif %}
     </div>
 
     <div class="mv-card p-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h6 fw-bold mb-0">Currently On-Duty Physicians ({{ on_duty_now|length }})</h2>
-        <a href="{{ url_for('admin.shifts') }}" class="btn btn-mv-primary btn-sm">Manage Shifts</a>
+        <h2 class="h6 fw-bold mb-0">Doctors On Duty ({{ on_duty_now|length }})</h2>
+        <a href="{{ url_for('admin.shifts') }}" class="btn btn-outline-primary btn-sm">Shifts</a>
       </div>
       {% if on_duty_now %}
       <div class="list-group list-group-flush">
         {% for entry in on_duty_now %}
         <div class="list-group-item px-0 d-flex justify-content-between align-items-center small">
           <div>
-            <strong>{{ entry.doctor.user.full_name }}</strong> ({{ entry.doctor.specialization }})
-            <div class="text-muted">{{ entry.duty.department }} · {{ entry.duty.current_shift.shift_type }} ({{ entry.duty.shift_timing }})</div>
+            <strong>{{ entry.doctor.user.full_name }}</strong> · {{ entry.doctor.specialization }}
+            <div class="text-muted">{{ entry.duty.current_shift.shift_type }} ({{ entry.duty.shift_timing }})</div>
           </div>
           <span class="badge bg-success">On Duty</span>
         </div>
         {% endfor %}
       </div>
       {% else %}
-      <div class="text-center py-3 text-muted small">No doctors currently on active duty shift.</div>
+      <div class="text-center py-3 text-muted small">No doctors currently on shift.</div>
       {% endif %}
     </div>
   </div>
@@ -130,19 +157,18 @@
   <div class="col-lg-6">
     <div class="mv-card p-4 h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h6 fw-bold mb-0">Recent System Activity</h2>
-        <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-outline-secondary btn-sm">Full Audit Log</a>
+        <h2 class="h6 fw-bold mb-0">Recent Activity</h2>
+        <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-outline-secondary btn-sm">Audit Logs</a>
       </div>
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Time ({{ tz_abbr }})</th><th>Action</th><th>Actor</th><th>Details</th></tr></thead>
+          <thead><tr><th>Time ({{ tz_abbr }})</th><th>Action</th><th>User</th></tr></thead>
           <tbody>
-            {% for log in recent_logs %}
+            {% for log in recent_logs[:8] %}
             <tr>
               <td class="small font-monospace text-nowrap">{{ format_dt_local(log.created_at) }}</td>
               <td><span class="badge bg-light text-dark border font-monospace">{{ log.action }}</span></td>
-              <td class="small">{{ log.actor_email }}</td>
-              <td class="small text-muted">{{ log.details }}</td>
+              <td class="small text-muted">{{ log.actor_email }}</td>
             </tr>
             {% endfor %}
           </tbody>

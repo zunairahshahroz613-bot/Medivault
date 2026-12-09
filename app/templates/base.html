@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}MediVault · Smart Digital Healthcare Records{% endblock %}</title>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/medivault.css') }}" />
@@ -66,10 +67,14 @@
             <small class="text-muted">{% block page_subheading %}Centralized digital health platform{% endblock %}</small>
           </div>
         </div>
-        <div class="d-flex align-items-center gap-3">
-          <span class="badge bg-light text-secondary border d-none d-md-inline-flex align-items-center gap-1" title="Configured clinical timezone">
+        <div class="d-flex align-items-center gap-2 gap-md-3">
+          <span class="badge mv-tz-badge border d-none d-md-inline-flex align-items-center gap-1" title="Configured clinical timezone">
             <i class="bi bi-clock"></i> {{ tz_label }}
           </span>
+          <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 mv-theme-btn" id="theme-toggle-btn" data-theme-toggle title="Switch between Dark Mode and Bright Mode">
+            <i class="bi bi-moon-stars-fill" data-theme-icon></i>
+            <span class="d-none d-sm-inline small fw-semibold" data-theme-label>Dark Mode</span>
+          </button>
           {% if current_user.role == 'patient' %}
           <a href="{{ url_for('patient.reminders') }}" class="btn btn-outline-primary btn-sm position-relative" title="Medicine & Appointment Reminders">
             <i class="bi bi-bell"></i>
@@ -78,7 +83,7 @@
             </span>
           </a>
           {% endif %}
-          <div class="text-end d-none sm-block d-sm-block">
+          <div class="text-end d-none d-sm-block">
             <div class="fw-semibold small">{{ current_user.full_name }}</div>
             <div class="text-muted" style="font-size: 0.75rem;">{{ current_user.email }}</div>
           </div>
@@ -103,6 +108,12 @@
     </div>
   </div>
   {% else %}
+    <div class="mv-auth-theme-bar">
+      <button type="button" class="btn btn-sm mv-theme-pill d-inline-flex align-items-center gap-2 shadow-sm" id="auth-theme-toggle-btn" data-theme-toggle title="Switch between Dark Mode and Bright Mode">
+        <i class="bi bi-moon-stars-fill" data-theme-icon></i>
+        <span class="small fw-semibold" data-theme-label>Dark Mode</span>
+      </button>
+    </div>
     {% block auth_content %}{% endblock %}
   {% endif %}
 

@@ -278,3 +278,173 @@ def test_production_hardening_csp_magic_bytes_db_url_and_rate_limiting():
             )
             statuses.append(r.status_code)
         assert 429 in statuses
+
+
+def test_forgot_password_all_three_portals_face_id_fingerprint_and_dark_bright_mode():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        class FeatureTestCfg:
+            TESTING = True
+            ENV_MODE = "testing"
+            DEMO_MODE = True
+            RATELIMIT_ENABLED = False
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{tmpdir}/features.db"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            SQLALCHEMY_ENGINE_OPTIONS = {}
+            SECRET_KEY = "feature-test-secret-key-medivault"
+            ADMIN_SETUP_TOKEN = "admin-recovery-secret-token-1234567890"
+            WTF_CSRF_ENABLED = True
+            APP_TIMEZONE = "Asia/Kolkata"
+            UPLOAD_FOLDER = f"{tmpdir}/uploads"
+            MAX_CONTENT_LENGTH = 5 * 1024 * 1024
+            ALLOWED_REPORT_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "txt"}
+
+        app = create_app(FeatureTestCfg)
+        with app.app_context():
+            seed_demo_data()
+            patient = PatientProfile.query.filter_by(patient_uid="MV-P0001").first()
+            pat_email = patient.user.email
+            pat_phone = patient.phone
+            doctor = DoctorProfile.query.filter_by(approval_status="approved").first()
+            doc_email = doctor.user.email
+            doc_reg = doctor.medical_reg_number
+            doc_spec = doctor.specialization
+
+        client = app.test_client()
+
+        # 1. Opening login screen has clean layout, Dark/Bright toggle, and Forgot Password link on all 3 portals
+        for portal in ("patient", "doctor", "admin"):
+            html = client.get(f"/auth/login/{portal}").get_data(as_text=True)
+            assert f"/auth/forgot-password/{portal}" in html
+            assert "data-theme-toggle" in html
+            assert "/static/js/theme.js" in html
+            assert "<script>" not in html  # Strict CSP compliance
+
+        # 2. Patient Forgot Password -> Wrong phone blocked, valid Patient ID + Phone issues single-use reset token
+        csrf_fp_pat = _get_csrf(client, "/auth/forgot-password/patient")
+        bad_pat = client.post(
+            "/auth/forgot-password/patient",
+            data={
+                "csrf_token": csrf_fp_pat,
+                "email": pat_email,
+                "patient_uid": "MV-P0001",
+                "phone": "0000000000",
+            },
+            follow_redirects=True,
+        )
+        assert b"could not verify" in bad_pat.data
+
+        csrf_fp_pat2 = _get_csrf(client, "/auth/forgot-password/patient")
+        ok_pat = client.post(
+            "/auth/forgot-password/patient",
+            data={
+                "csrf_token": csrf_fp_pat2,
+                "email": pat_email,
+                "patient_uid": "MV-P0001",
+                "phone": pat_phone,
+            },
+            follow_redirects=False,
+        )
+        assert ok_pat.status_code == 302
+        reset_path = ok_pat.headers["Location"]
+        assert "/auth/reset-password/" in reset_path
+
+        csrf_rst_pat = _get_csrf(client, reset_path)
+        done_pat = client.post(
+            reset_path,
+            data={
+                "csrf_token": csrf_rst_pat,
+                "password": "NewPatientPass!99",
+                "confirm_password": "NewPatientPass!99",
+            },
+            follow_redirects=True,
+        )
+        assert b"password has been updated" in done_pat.data
+
+        # Single-use token cannot be reused
+        reuse_resp = client.get(reset_path, follow_redirects=True)
+        assert b"expired or was already used" in reuse_resp.data
+
+        # Patient signs in with new password and can access Face ID & Fingerprint security page
+        pat_dash = _login(client, "patient", pat_email, "NewPatientPass!99")
+        assert b"MV-P0001" in pat_dash.data
+        sec_pat = client.get("/auth/security").get_data(as_text=True)
+        assert "Set up Face ID" in sec_pat
+        assert "Set up Fingerprint" in sec_pat
+        assert "data-theme-toggle" in sec_pat
+        csrf_out = _get_csrf(client, "/auth/security")
+        client.post("/auth/logout", data={"csrf_token": csrf_out}, follow_redirects=True)
+
+        # 3. Doctor Forgot Password -> Verified with email + medical_reg_number + specialization
+        csrf_fp_doc = _get_csrf(client, "/auth/forgot-password/doctor")
+        ok_doc = client.post(
+            "/auth/forgot-password/doctor",
+            data={
+                "csrf_token": csrf_fp_doc,
+                "email": doc_email,
+                "medical_reg_number": doc_reg,
+                "specialization": doc_spec,
+            },
+            follow_redirects=False,
+        )
+        assert ok_doc.status_code == 302
+        doc_reset_path = ok_doc.headers["Location"]
+        csrf_rst_doc = _get_csrf(client, doc_reset_path)
+        client.post(
+            doc_reset_path,
+            data={
+                "csrf_token": csrf_rst_doc,
+                "password": "NewDoctorPass!99",
+                "confirm_password": "NewDoctorPass!99",
+            },
+            follow_redirects=True,
+        )
+        doc_dash = _login(client, "doctor", doc_email, "NewDoctorPass!99")
+        assert b"Face ID" in doc_dash.data
+        csrf_out_doc = _get_csrf(client, "/doctor/dashboard")
+        client.post("/auth/logout", data={"csrf_token": csrf_out_doc}, follow_redirects=True)
+
+        # 4. Admin Forgot Password -> Verified with ADMIN_SETUP_TOKEN recovery code
+        csrf_fp_adm = _get_csrf(client, "/auth/forgot-password/admin")
+        ok_adm = client.post(
+            "/auth/forgot-password/admin",
+            data={
+                "csrf_token": csrf_fp_adm,
+                "email": "admin@medivault.health",
+                "recovery_code": "admin-recovery-secret-token-1234567890",
+            },
+            follow_redirects=False,
+        )
+        assert ok_adm.status_code == 302
+        adm_reset_path = ok_adm.headers["Location"]
+        csrf_rst_adm = _get_csrf(client, adm_reset_path)
+        client.post(
+            adm_reset_path,
+            data={
+                "csrf_token": csrf_rst_adm,
+                "password": "NewAdminPass!2026",
+                "confirm_password": "NewAdminPass!2026",
+            },
+            follow_redirects=True,
+        )
+
+        # Admin signs in with new password and sees BOTH Face ID and Fingerprint options on pending approvals & security
+        adm_dash = _login(client, "admin", "admin@medivault.health", "NewAdminPass!2026").get_data(as_text=True)
+        assert "Approve (Fingerprint)" in adm_dash
+        assert "Approve (Face ID)" in adm_dash
+        adm_docs = client.get("/admin/doctors").get_data(as_text=True)
+        assert 'data-biometric-method="face_id"' in adm_docs
+        assert 'data-biometric-method="fingerprint"' in adm_docs
+
+        # Passkey registration options endpoint accepts method="face_id"
+        csrf_sec = _get_csrf(client, "/auth/security")
+        reg_opts = client.post(
+            "/auth/passkeys/register/options",
+            json={"password": "NewAdminPass!2026", "method": "face_id"},
+            headers={"X-CSRFToken": csrf_sec},
+        )
+        assert reg_opts.status_code == 200
+        assert "challenge" in reg_opts.get_json()
+
+        with app.app_context():
+            reset_audits = AuditLog.query.filter_by(action="PASSWORD_RESET_COMPLETED").count()
+            assert reset_audits == 3

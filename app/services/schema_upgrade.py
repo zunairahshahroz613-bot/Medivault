@@ -21,6 +21,10 @@ COLUMN_MIGRATIONS = {
         ("rejection_reason", "VARCHAR(255) DEFAULT ''"),
         ("rescheduled_count", "INTEGER NOT NULL DEFAULT 0"),
     ],
+    "user_passkeys": [
+        ("auth_method", "VARCHAR(30) NOT NULL DEFAULT 'fingerprint'"),
+        ("label", "VARCHAR(80) NOT NULL DEFAULT 'Fingerprint'"),
+    ],
 }
 
 
