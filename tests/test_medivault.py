@@ -5,6 +5,7 @@ import pytest
 from app import create_app
 from app.models import AuditLog, DoctorProfile, MedicalRecord, MedicalReport, PatientProfile, Prescription, User, db
 from app.services.seed import create_admin_account
+from app.services.step_up import issue_step_up_grant
 
 
 @pytest.fixture()
@@ -158,13 +159,24 @@ def test_doctor_pending_blocked_until_admin_approves_and_full_clinical_crud(app,
     with app.app_context():
         doc_profile = DoctorProfile.query.filter_by(medical_reg_number="MD-112233").first()
         doc_id = doc_profile.id
+        admin_user_id = User.query.filter_by(email="admin@medivault.health").first().id
+        approve_grant = issue_step_up_grant(admin_user_id, f"admin:approve-doctor:{doc_id}")
         p1_id = PatientProfile.query.filter_by(patient_uid="MV-P0001").first().id
         p2_id = PatientProfile.query.filter_by(patient_uid="MV-P0002").first().id
+
+    # Without biometric step-up grant, approval is blocked
+    csrf = get_csrf(client, "/admin/doctors")
+    blocked_approve = client.post(
+        f"/admin/doctors/{doc_id}/approve",
+        data={"csrf_token": csrf},
+        follow_redirects=True,
+    )
+    assert b"Face ID or Fingerprint" in blocked_approve.data
 
     csrf = get_csrf(client, "/admin/doctors")
     approve_resp = client.post(
         f"/admin/doctors/{doc_id}/approve",
-        data={"csrf_token": csrf},
+        data={"csrf_token": csrf, "webauthn_grant": approve_grant},
         follow_redirects=True,
     )
     assert b"approved" in approve_resp.data.lower()
@@ -235,12 +247,15 @@ def test_doctor_pending_blocked_until_admin_approves_and_full_clinical_crud(app,
 
     with app.app_context():
         rx_id = Prescription.query.filter_by(patient_id=p1_id).first().id
+        doc_user_id = User.query.filter_by(email="doc@example.com").first().id
+        rx_edit_grant = issue_step_up_grant(doc_user_id, f"doctor:edit-prescription:{rx_id}")
 
     csrf_edit_rx = get_csrf(client, f"/doctor/prescriptions/{rx_id}/edit")
     edit_rx_resp = client.post(
         f"/doctor/prescriptions/{rx_id}/edit",
         data={
             "csrf_token": csrf_edit_rx,
+            "webauthn_grant": rx_edit_grant,
             "medicine_name": "Lisinopril",
             "dosage": "20 mg",
             "frequency": "Once daily",

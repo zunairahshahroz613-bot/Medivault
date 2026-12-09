@@ -11,9 +11,11 @@ from app.models import (
     PatientProfile,
     Prescription,
     PrescriptionVersion,
+    User,
     db,
 )
 from app.services.seed import create_admin_account
+from app.services.step_up import issue_step_up_grant
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -116,11 +118,17 @@ def setup_approved_doctor_and_patients(app, client):
     with app.app_context():
         doc = DoctorProfile.query.filter_by(medical_reg_number="MCI-554433").first()
         doc_id = doc.id
+        admin_id = User.query.filter_by(email="admin@medivault.health").first().id
+        approve_grant = issue_step_up_grant(admin_id, f"admin:approve-doctor:{doc_id}")
         p1_id = PatientProfile.query.filter_by(patient_uid="MV-P0001").first().id
         p2_id = PatientProfile.query.filter_by(patient_uid="MV-P0002").first().id
 
     csrf = get_csrf(client, "/admin/doctors")
-    client.post(f"/admin/doctors/{doc_id}/approve", data={"csrf_token": csrf}, follow_redirects=True)
+    client.post(
+        f"/admin/doctors/{doc_id}/approve",
+        data={"csrf_token": csrf, "webauthn_grant": approve_grant},
+        follow_redirects=True,
+    )
     logout_from(client, "/admin/doctors")
     return doc_id, p1_id, p2_id
 
@@ -158,11 +166,16 @@ def test_scenarios_1_to_5_medication_schedule_reminders_dose_tracking_and_versio
         assert set(sched_map.keys()) == {"08:00", "10:00", "21:30"}
 
     # Doctor updates prescription -> preserves PrescriptionVersion v1
+    with app.app_context():
+        doc_user_id = User.query.filter_by(email="dr.mehta@example.com").first().id
+        rx_grant = issue_step_up_grant(doc_user_id, f"doctor:edit-prescription:{rx_id}")
+
     csrf_edit = get_csrf(client, f"/doctor/prescriptions/{rx_id}/edit")
     client.post(
         f"/doctor/prescriptions/{rx_id}/edit",
         data={
             "csrf_token": csrf_edit,
+            "webauthn_grant": rx_grant,
             "medicine_name": "Metoprolol Succinate",
             "dosage": "50 mg",
             "frequency": "Twice daily",
