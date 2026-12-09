@@ -79,11 +79,11 @@ class RegisterForm(FlaskForm):
 
 
 class AdminSetupForm(FlaskForm):
-    """One-time first-admin setup, gated by an operator-configured setup code."""
+    """Admin signup, gated by an operator-configured invitation code."""
 
     full_name = StringField("Full Name", validators=[DataRequired(), Length(min=2, max=120)])
     email = StringField("Administrator Email", validators=[DataRequired(), Email(), Length(max=180)])
-    setup_code = PasswordField("One-time Setup Code", validators=[DataRequired(), Length(min=32, max=256)])
+    setup_code = PasswordField("Admin Invitation Code", validators=[DataRequired(), Length(min=32, max=256)])
     password = PasswordField(
         "Administrator Password",
         validators=[DataRequired(), Length(min=12, max=128, message="Use at least 12 characters.")],
@@ -92,4 +92,4 @@ class AdminSetupForm(FlaskForm):
         "Confirm Password",
         validators=[DataRequired(), EqualTo("password", message="Passwords must match.")],
     )
-    submit = SubmitField("Create First Admin Account")
+    submit = SubmitField("Create Admin Account")
