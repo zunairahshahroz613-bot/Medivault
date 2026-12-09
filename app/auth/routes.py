@@ -1,8 +1,10 @@
-from flask import current_app, flash, redirect, render_template, request, url_for
+import hmac
+
+from flask import abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from app import limiter
 from app.auth import auth_bp
-from app.auth.forms import LoginForm, RegisterForm
+from app.auth.forms import AdminSetupForm, LoginForm, RegisterForm
 from app.models import DoctorProfile, PatientProfile, User, db
 from app.services.audit import record_audit
 from app.services.patient_id import generate_next_patient_uid
@@ -73,7 +75,15 @@ def _render_login(form, portal: str):
         portal=portal,
         meta=PORTAL_META[portal],
         demo_accounts=_get_demo_quickfill_accounts(portal),
+        admin_setup_available=(portal == "admin" and _admin_setup_is_available()),
     )
+
+
+def _admin_setup_is_available() -> bool:
+    """Expose first-admin setup only when configured and no admin account exists."""
+    if not current_app.config.get("ADMIN_SETUP_EMAIL") or not current_app.config.get("ADMIN_SETUP_TOKEN"):
+        return False
+    return User.query.filter_by(role="admin").first() is None
 
 
 def redirect_for_user(user: User):
@@ -166,6 +176,41 @@ def login(portal: str = "patient"):
         return redirect_for_user(user)
 
     return _render_login(form, portal)
+
+
+@auth_bp.route("/admin-setup", methods=["GET", "POST"])
+@limiter.limit("5 per hour", exempt_when=lambda: request.method != "POST")
+def admin_setup():
+    """Create the first admin only, using an operator-provisioned one-time code."""
+    if current_user.is_authenticated:
+        return redirect_for_user(current_user)
+
+    if not _admin_setup_is_available():
+        abort(404)
+
+    form = AdminSetupForm()
+    if form.validate_on_submit():
+        setup_email = current_app.config["ADMIN_SETUP_EMAIL"].strip().lower()
+        setup_token = current_app.config["ADMIN_SETUP_TOKEN"]
+        supplied_email = form.email.data.strip().lower()
+
+        if supplied_email != setup_email or not hmac.compare_digest(form.setup_code.data, setup_token):
+            flash("The setup details could not be verified.", "danger")
+            return render_template("auth/admin_setup.html", form=form)
+
+        try:
+            from app.services.seed import create_admin_account
+
+            create_admin_account(form.full_name.data.strip(), setup_email, form.password.data)
+        except Exception:
+            db.session.rollback()
+            flash("Admin setup could not be completed. Check the setup email and try again.", "danger")
+            return render_template("auth/admin_setup.html", form=form)
+
+        flash("The first Admin account was created. Sign in to the Admin portal.", "success")
+        return redirect(url_for("auth.login", portal="admin"))
+
+    return render_template("auth/admin_setup.html", form=form)
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])
