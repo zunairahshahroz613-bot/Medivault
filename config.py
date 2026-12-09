@@ -76,6 +76,9 @@ class Config:
     # Timezone & regional defaults
     APP_TIMEZONE = os.environ.get("APP_TIMEZONE", "Asia/Kolkata")
     DEFAULT_EMERGENCY_NUMBER = os.environ.get("DEFAULT_EMERGENCY_NUMBER", "112")
+    # First administrator setup is available only when these values are configured.
+    ADMIN_SETUP_EMAIL = os.environ.get("ADMIN_SETUP_EMAIL", "").strip().lower()
+    ADMIN_SETUP_TOKEN = os.environ.get("ADMIN_SETUP_TOKEN", "").strip()
 
     # Secure file uploads
     UPLOAD_FOLDER = str(
