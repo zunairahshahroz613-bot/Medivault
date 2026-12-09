@@ -28,6 +28,9 @@
   <a class="nav-link {{ 'active' if request.endpoint == 'patient.profile' }}" href="{{ url_for('patient.profile') }}">
     <i class="bi bi-person-vcard"></i> My Profile
   </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'auth.security_settings' }}" href="{{ url_for('auth.security_settings') }}">
+    <i class="bi bi-person-bounding-box"></i> Face ID &amp; Fingerprint
+  </a>
   <hr class="border-secondary my-2" />
   <a class="nav-link text-warning fw-semibold {{ 'active' if request.endpoint == 'patient.emergency' }}" href="{{ url_for('patient.emergency') }}">
     <i class="bi bi-telephone-outbound-fill text-danger"></i> Emergency Assistance
