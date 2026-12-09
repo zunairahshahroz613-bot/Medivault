@@ -58,72 +58,123 @@
     return data;
   };
 
-  const explainError = (error) => {
-    if (error && error.name === "NotAllowedError") return "Device verification was cancelled or timed out. Try again.";
-    if (error && error.name === "SecurityError") return "Passkeys require the correct secure website address. Contact the site administrator.";
-    return error && error.message ? error.message : "Device verification failed. Nothing was changed.";
+  const methodLabel = (method) => (method === "face_id" ? "Face ID" : "Fingerprint");
+
+  const explainError = (error, method = "fingerprint") => {
+    const label = methodLabel(method);
+    if (error && error.name === "NotAllowedError") return `${label} verification was cancelled or timed out. Try again.`;
+    if (error && error.name === "SecurityError") return "Biometric passkeys require a secure website address.";
+    return error && error.message ? error.message : `${label} verification failed. Nothing was changed.`;
   };
 
+  // Sensitive action step-up confirmation (Face ID or Fingerprint)
   document.querySelectorAll("form").forEach((form) => {
     if (!form.classList.contains("webauthn-protected-form") && !form.querySelector("button[data-stepup-purpose]")) return;
     form.addEventListener("submit", async (event) => {
       if (form.dataset.passkeyConfirmed === "true") return;
       event.preventDefault();
-      const purpose = form.dataset.stepupPurpose || event.submitter?.dataset.stepupPurpose;
+      const submitter = event.submitter || form.querySelector('button[type="submit"]');
+      const purpose = form.dataset.stepupPurpose || submitter?.dataset.stepupPurpose;
+      const method = submitter?.dataset.biometricMethod || "fingerprint";
+      const label = methodLabel(method);
       const csrf = form.querySelector('input[name="csrf_token"]')?.value;
       const grantField = form.querySelector('input[name="webauthn_grant"]');
-      const button = event.submitter || form.querySelector('button[type="submit"]');
       const errorBox = form.querySelector(".webauthn-stepup-error");
       if (!purpose || !csrf || !grantField) {
         if (errorBox) errorBox.textContent = "Security confirmation is not configured for this action.";
         return;
       }
       if (!window.PublicKeyCredential || !navigator.credentials) {
-        if (errorBox) errorBox.textContent = "This browser does not support device passkeys. Use a compatible, up-to-date browser.";
+        if (errorBox) errorBox.textContent = "This browser does not support Face ID or Fingerprint passkeys. Use a compatible browser.";
         return;
       }
 
-      if (button) button.disabled = true;
-      if (errorBox) errorBox.textContent = "Confirm your identity on your device…";
+      const allButtons = form.querySelectorAll('button[type="submit"]');
+      allButtons.forEach((b) => { b.disabled = true; });
+      if (errorBox) errorBox.textContent = `Confirm with ${label} on your device…`;
       try {
-        const options = await postJSON("/auth/passkeys/step-up/options", { purpose }, csrf);
+        const options = await postJSON("/auth/passkeys/step-up/options", { purpose, method }, csrf);
         const assertion = await navigator.credentials.get({ publicKey: decodePublicKeyOptions(options) });
-        if (!assertion) throw new Error("No device credential was returned.");
+        if (!assertion) throw new Error("No device biometric response was returned.");
         const result = await postJSON("/auth/passkeys/step-up/verify", serializeCredential(assertion), csrf);
         grantField.value = result.grant;
         form.dataset.passkeyConfirmed = "true";
         form.submit();
       } catch (error) {
-        if (errorBox) errorBox.textContent = explainError(error);
-        if (button) button.disabled = false;
+        if (errorBox) errorBox.textContent = explainError(error, method);
+        allButtons.forEach((b) => { b.disabled = false; });
       }
     });
   });
 
+  // Security Settings: Enroll Face ID or Fingerprint
   const setupForm = document.getElementById("passkeySetupForm");
   if (setupForm) {
     setupForm.addEventListener("submit", async (event) => {
       event.preventDefault();
+      const submitter = event.submitter || setupForm.querySelector('button[type="submit"]');
+      const method = submitter?.dataset.biometricMethod || "fingerprint";
+      const label = methodLabel(method);
       const errorBox = document.getElementById("passkey-setup-error");
       const csrf = setupForm.querySelector('input[name="csrf_token"]')?.value;
       const password = setupForm.querySelector('input[name="current_password"]')?.value || "";
-      const button = setupForm.querySelector('button[type="submit"]');
       if (!window.PublicKeyCredential || !navigator.credentials) {
-        if (errorBox) errorBox.textContent = "This browser does not support passkeys. Use a compatible, up-to-date browser.";
+        if (errorBox) errorBox.textContent = "This browser does not support Face ID or Fingerprint passkeys.";
         return;
       }
-      if (button) button.disabled = true;
-      if (errorBox) errorBox.textContent = "Follow your device prompt to register a passkey…";
+      const allButtons = setupForm.querySelectorAll('button[type="submit"]');
+      allButtons.forEach((b) => { b.disabled = true; });
+      if (errorBox) errorBox.textContent = `Follow your device prompt to set up ${label}…`;
       try {
-        const options = await postJSON("/auth/passkeys/register/options", { password }, csrf);
+        const options = await postJSON("/auth/passkeys/register/options", { password, method }, csrf);
         const credential = await navigator.credentials.create({ publicKey: decodePublicKeyOptions(options, true) });
         if (!credential) throw new Error("No device credential was returned.");
         await postJSON("/auth/passkeys/register/verify", serializeCredential(credential), csrf);
         window.location.reload();
       } catch (error) {
-        if (errorBox) errorBox.textContent = explainError(error);
-        if (button) button.disabled = false;
+        if (errorBox) errorBox.textContent = explainError(error, method);
+        allButtons.forEach((b) => { b.disabled = false; });
       }
     });
   }
+
+  // Forgot Password: Optional Biometric Recovery (Face ID or Fingerprint)
+  document.querySelectorAll("[data-recovery-biometric]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const method = btn.dataset.recoveryBiometric || "fingerprint";
+      const label = methodLabel(method);
+      const portal = btn.dataset.portal || "patient";
+      const emailInput = document.getElementById("recovery-email");
+      const csrfInput = document.querySelector('input[name="csrf_token"]');
+      const errorBox = document.getElementById("biometric-recovery-error");
+      const email = (emailInput?.value || "").trim();
+      const csrf = csrfInput?.value || "";
+
+      if (!email) {
+        if (errorBox) errorBox.textContent = `Enter your registered email above first, then click Verify with ${label}.`;
+        emailInput?.focus();
+        return;
+      }
+      if (!window.PublicKeyCredential || !navigator.credentials) {
+        if (errorBox) errorBox.textContent = "This browser does not support Face ID or Fingerprint verification.";
+        return;
+      }
+
+      const allRecoveryBtns = document.querySelectorAll("[data-recovery-biometric]");
+      allRecoveryBtns.forEach((b) => { b.disabled = true; });
+      if (errorBox) errorBox.textContent = `Confirm with ${label} on your device…`;
+      try {
+        const options = await postJSON("/auth/passkeys/recovery/options", { email, portal, method }, csrf);
+        const assertion = await navigator.credentials.get({ publicKey: decodePublicKeyOptions(options) });
+        if (!assertion) throw new Error("No device biometric response was returned.");
+        const result = await postJSON("/auth/passkeys/recovery/verify", serializeCredential(assertion), csrf);
+        if (result.reset_url) {
+          window.location.href = result.reset_url;
+        }
+      } catch (error) {
+        if (errorBox) errorBox.textContent = explainError(error, method);
+        allRecoveryBtns.forEach((b) => { b.disabled = false; });
+      }
+    });
+  });
 })();
