@@ -147,7 +147,7 @@ def approve_doctor(doctor_id: int):
         f"admin:approve-doctor:{doc.id}",
         request.form.get("webauthn_grant", ""),
     ):
-        flash("Confirm this approval with your registered device passkey first.", "danger")
+        flash("Confirm this approval with Face ID or Fingerprint first.", "danger")
         next_url = request.form.get("next")
         if next_url and next_url.startswith("/admin/"):
             return redirect(next_url)
@@ -729,7 +729,7 @@ def edit_medication(rx_id: int):
             f"admin:edit-prescription:{rx.id}",
             request.form.get("webauthn_grant", ""),
         ):
-            flash("Confirm this prescription change with your registered device passkey first.", "danger")
+            flash("Confirm this prescription change with Face ID or Fingerprint first.", "danger")
             return redirect(url_for("admin.edit_medication", rx_id=rx.id))
 
         snapshot_prescription_version(rx, actor=current_user)

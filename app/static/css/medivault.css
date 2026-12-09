@@ -1,9 +1,11 @@
-:root {
+:root,
+[data-bs-theme="light"] {
   --mv-primary: #1769AA;
   --mv-primary-dark: #115286;
   --mv-secondary: #13A89E;
-  --mv-bg: #F2F6FA;
+  --mv-bg: #F4F7FB;
   --mv-card: #FFFFFF;
+  --mv-surface-alt: #F8FAFD;
   --mv-text: #0F2537;
   --mv-muted: #5A6B7C;
   --mv-border: #DCE5EE;
@@ -13,11 +15,25 @@
   --mv-sidebar: #0D2235;
 }
 
+[data-bs-theme="dark"] {
+  --mv-primary: #3898EC;
+  --mv-primary-dark: #1E78C8;
+  --mv-secondary: #22C5B8;
+  --mv-bg: #0B1420;
+  --mv-card: #132030;
+  --mv-surface-alt: #18283B;
+  --mv-text: #E6EEF6;
+  --mv-muted: #98AABF;
+  --mv-border: #25384D;
+  --mv-sidebar: #08121D;
+}
+
 body {
   background-color: var(--mv-bg);
   color: var(--mv-text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .bg-mv-primary { background-color: var(--mv-primary) !important; }
@@ -25,20 +41,20 @@ body {
 .text-mv-teal { color: var(--mv-secondary) !important; }
 
 .btn-mv-primary {
-  background-color: var(--mv-primary);
-  border-color: var(--mv-primary);
+  background-color: #1769AA;
+  border-color: #1769AA;
   color: #fff;
   font-weight: 600;
 }
 .btn-mv-primary:hover, .btn-mv-primary:focus {
-  background-color: var(--mv-primary-dark);
-  border-color: var(--mv-primary-dark);
+  background-color: #115286;
+  border-color: #115286;
   color: #fff;
 }
 
 .btn-mv-teal {
-  background-color: var(--mv-secondary);
-  border-color: var(--mv-secondary);
+  background-color: #13A89E;
+  border-color: #13A89E;
   color: #fff;
   font-weight: 600;
 }
@@ -48,6 +64,42 @@ body {
   color: #fff;
 }
 
+.mv-tz-badge {
+  background-color: var(--mv-surface-alt);
+  color: var(--mv-muted);
+  border-color: var(--mv-border) !important;
+}
+
+.mv-theme-btn {
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.mv-auth-theme-bar {
+  position: fixed;
+  top: 1rem;
+  right: 1.25rem;
+  z-index: 1050;
+}
+
+.mv-theme-pill {
+  --bs-btn-color: var(--mv-text);
+  --bs-btn-hover-color: var(--mv-text);
+  --bs-btn-active-color: var(--mv-text);
+  background-color: var(--mv-card);
+  color: var(--mv-text);
+  border: 1px solid var(--mv-border);
+  border-radius: 999px;
+  padding: 0.42rem 0.9rem;
+  white-space: nowrap;
+}
+.mv-theme-pill:hover,
+.mv-theme-pill:focus {
+  background-color: var(--mv-surface-alt);
+  color: var(--mv-text);
+  border-color: var(--mv-primary);
+}
+
 /* Shell Layout */
 .mv-wrapper {
   display: flex;
@@ -55,8 +107,8 @@ body {
 }
 
 .mv-sidebar {
-  width: 260px;
-  background: linear-gradient(180deg, var(--mv-sidebar) 0%, #0A1929 100%);
+  width: 256px;
+  background: linear-gradient(180deg, var(--mv-sidebar) 0%, #07121E 100%);
   color: #DCE7F2;
   flex-shrink: 0;
   display: flex;
@@ -65,6 +117,7 @@ body {
   position: sticky;
   top: 0;
   height: 100vh;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .mv-brand {
@@ -79,25 +132,26 @@ body {
 }
 
 .mv-brand-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, var(--mv-primary), var(--mv-secondary));
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1769AA, #13A89E);
   display: grid;
   place-items: center;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   color: #fff;
+  flex-shrink: 0;
 }
 
 .mv-nav .nav-link {
   color: #B8C9DA;
   border-radius: 10px;
-  padding: 0.65rem 0.9rem;
+  padding: 0.6rem 0.85rem;
   font-weight: 500;
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -107,10 +161,10 @@ body {
 }
 
 .mv-nav .nav-link.active {
-  background: linear-gradient(90deg, rgba(23, 105, 170, 0.45), rgba(19, 168, 158, 0.3));
+  background: linear-gradient(90deg, rgba(23, 105, 170, 0.48), rgba(19, 168, 158, 0.3));
   color: #fff;
   font-weight: 600;
-  border-left: 3px solid var(--mv-secondary);
+  border-left: 3px solid #22C5B8;
 }
 
 .mv-main {
@@ -159,7 +213,7 @@ body {
 
 .mv-stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(15, 37, 55, 0.07);
+  box-shadow: 0 8px 20px rgba(15, 37, 55, 0.08);
 }
 
 .mv-stat-icon {
@@ -176,18 +230,28 @@ body {
   font-weight: 700;
   font-size: 0.82rem;
   background: #E8F2FC;
-  color: var(--mv-primary-dark);
+  color: #115286;
   border: 1px solid #C5DDF5;
-  padding: 0.25rem 0.55rem;
+  padding: 0.22rem 0.52rem;
   border-radius: 6px;
 }
 
+[data-bs-theme="dark"] .mv-id-badge {
+  background: rgba(56, 152, 236, 0.16);
+  color: #8CC8FF;
+  border-color: rgba(56, 152, 236, 0.35);
+}
+
+.table {
+  --bs-table-bg: transparent;
+}
+
 .table thead th {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--mv-muted);
-  background: #F7FAFD;
+  background: var(--mv-surface-alt);
   border-bottom-color: var(--mv-border);
   font-weight: 700;
   white-space: nowrap;
@@ -195,7 +259,7 @@ body {
 
 .table tbody td {
   vertical-align: middle;
-  border-bottom-color: #EEF3F8;
+  border-bottom-color: var(--mv-border);
 }
 
 .table .btn {
@@ -212,50 +276,70 @@ select.form-select {
   padding: 0.65rem 0.7rem;
 }
 
-/* Auth Pages */
+/* Clean, Minimal Auth Pages */
 .mv-auth-bg {
   min-height: 100vh;
-  background: radial-gradient(circle at top left, #E3F1FD 0%, #F2F6FA 48%, #DFF6F3 100%);
+  background: radial-gradient(circle at top left, #E7F2FD 0%, #F4F7FB 52%, #E5F7F5 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem 1rem;
+  padding: 3.5rem 1rem 2rem;
+}
+
+[data-bs-theme="dark"] .mv-auth-bg {
+  background: radial-gradient(circle at top left, #0E2238 0%, #0B1420 55%, #0B2226 100%);
+}
+
+.mv-auth-simple-card {
+  max-width: 460px;
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid var(--mv-border);
+  box-shadow: 0 18px 45px rgba(15, 37, 55, 0.10);
+  background: var(--mv-card);
 }
 
 .mv-auth-card {
-  max-width: 980px;
+  max-width: 960px;
   width: 100%;
   border-radius: 18px;
   overflow: hidden;
   border: 1px solid var(--mv-border);
   box-shadow: 0 20px 50px rgba(15, 37, 55, 0.12);
-  background: #fff;
+  background: var(--mv-card);
 }
 
-.mv-auth-hero {
-  background: linear-gradient(155deg, #0D2235 0%, #1769AA 65%, #13A89E 100%);
-  color: #fff;
-  padding: 2.5rem;
+.mv-portal-tabs {
+  background: var(--mv-surface-alt);
+  border: 1px solid var(--mv-border);
 }
 
 .mv-portal-tabs .nav-link {
-  border-radius: 10px;
+  border-radius: 9px;
   font-weight: 600;
+  font-size: 0.9rem;
   color: var(--mv-muted);
+  padding: 0.45rem 0.65rem;
 }
 
 .mv-portal-tabs .nav-link.active {
-  background-color: var(--mv-primary);
+  background-color: #1769AA;
   color: #fff;
 }
 
-/* Emergency Assistance (visually distinct from appointment booking) */
+/* Emergency Assistance */
 .mv-emergency-panel {
   background: linear-gradient(135deg, #FFF5F5 0%, #FFFFFF 65%, #FEF2F2 100%);
-  border: 2px solid #FCA5A5;
-  border-left: 6px solid #DC2626;
+  border: 1px solid #FCA5A5;
+  border-left: 5px solid #DC2626;
   border-radius: 14px;
-  box-shadow: 0 4px 16px rgba(220, 38, 38, 0.08);
+  box-shadow: 0 3px 12px rgba(220, 38, 38, 0.06);
+}
+
+[data-bs-theme="dark"] .mv-emergency-panel {
+  background: linear-gradient(135deg, #271217 0%, #16202E 70%, #231217 100%);
+  border-color: #7F1D1D;
+  border-left-color: #EF4444;
 }
 
 .btn-mv-emergency {
@@ -274,7 +358,7 @@ select.form-select {
 .mv-dose-section {
   border-radius: 14px;
   border: 1px solid var(--mv-border);
-  background: #fff;
+  background: var(--mv-card);
   overflow: hidden;
 }
 
@@ -291,16 +375,29 @@ select.form-select {
   border-bottom: 1px solid var(--mv-border);
 }
 
+[data-bs-theme="dark"] .mv-dose-header-morning {
+  background: linear-gradient(90deg, #102A45, #0F2E33);
+}
+[data-bs-theme="dark"] .mv-dose-header-afternoon {
+  background: linear-gradient(90deg, #2E230B, #36280B);
+}
+[data-bs-theme="dark"] .mv-dose-header-night {
+  background: linear-gradient(90deg, #1A2240, #182436);
+}
+
 .mv-week-col {
   border: 1px solid var(--mv-border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--mv-card);
   padding: 0.75rem;
   height: 100%;
 }
 .mv-week-col.mv-today {
   border: 2px solid var(--mv-primary);
   background: #F5FAFF;
+}
+[data-bs-theme="dark"] .mv-week-col.mv-today {
+  background: rgba(56, 152, 236, 0.10);
 }
 
 /* Shift Roster Badges */
@@ -316,6 +413,64 @@ select.form-select {
 .mv-shift-evening { background: #FEF3C7; color: #92400E; border-color: #FDE68A; }
 .mv-shift-night { background: #EDE9FE; color: #5B21B6; border-color: #DDD6FE; }
 .mv-shift-custom { background: #CCFBF1; color: #115E59; border-color: #99F6E4; }
+
+[data-bs-theme="dark"] .mv-shift-morning { background: rgba(14, 165, 233, 0.18); color: #7DD3FC; border-color: rgba(14, 165, 233, 0.35); }
+[data-bs-theme="dark"] .mv-shift-evening { background: rgba(245, 158, 11, 0.18); color: #FCD34D; border-color: rgba(245, 158, 11, 0.35); }
+[data-bs-theme="dark"] .mv-shift-night { background: rgba(139, 92, 246, 0.2); color: #C4B5FD; border-color: rgba(139, 92, 246, 0.35); }
+[data-bs-theme="dark"] .mv-shift-custom { background: rgba(20, 184, 166, 0.18); color: #5EEAD4; border-color: rgba(20, 184, 166, 0.35); }
+
+/* Dark Mode adaptation for utility classes used in inner templates */
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .alert-light {
+  background-color: var(--mv-surface-alt) !important;
+  color: var(--mv-text) !important;
+  border-color: var(--mv-border) !important;
+}
+
+[data-bs-theme="dark"] .text-dark {
+  color: var(--mv-text) !important;
+}
+
+[data-bs-theme="dark"] .text-muted {
+  color: var(--mv-muted) !important;
+}
+
+[data-bs-theme="dark"] .list-group-item {
+  background-color: transparent;
+  color: var(--mv-text);
+  border-color: var(--mv-border);
+}
+
+[data-bs-theme="dark"] .btn-outline-dark {
+  color: var(--mv-text);
+  border-color: var(--mv-border);
+}
+[data-bs-theme="dark"] .btn-outline-dark:hover {
+  background-color: var(--mv-surface-alt);
+  color: #fff;
+}
+
+/* Quick Action Tiles on Clean Dashboards */
+.mv-quick-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--mv-border);
+  background: var(--mv-card);
+  color: var(--mv-text);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.mv-quick-tile:hover {
+  transform: translateY(-1px);
+  border-color: var(--mv-primary);
+  background: var(--mv-surface-alt);
+  color: var(--mv-primary);
+}
 
 /* Responsive */
 @media (max-width: 991.98px) {
