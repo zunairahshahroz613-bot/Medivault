@@ -1,46 +1,106 @@
-{% extends "admin/layout.html" if current_user.role == 'admin' else "doctor/layout.html" %}
-{% block title %}Security &amp; Passkeys · MediVault{% endblock %}
-{% block page_heading %}Security &amp; Passkeys{% endblock %}
-{% block page_subheading %}Set up device confirmation for sensitive actions{% endblock %}
+{% extends "admin/layout.html" if current_user.role == 'admin' else ("doctor/layout.html" if current_user.role == 'doctor' else "patient/layout.html") %}
+{% block title %}Face ID &amp; Fingerprint Security · MediVault{% endblock %}
+{% block page_heading %}Face ID &amp; Fingerprint Security{% endblock %}
+{% block page_subheading %}Verify sensitive actions and account recovery on your device{% endblock %}
 
 {% block content %}
 <div class="row g-4">
   <div class="col-lg-8">
     <section class="mv-card p-4">
-      <div class="d-flex align-items-center gap-3 mb-3">
-        <span class="mv-stat-icon bg-info-subtle text-info-emphasis"><i class="bi bi-fingerprint fs-4"></i></span>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-          <h2 class="h5 fw-bold mb-1">Device passkey confirmation</h2>
-          <div class="text-muted small">Registered devices: {{ passkeys|length }}</div>
+          <h2 class="h5 fw-bold mb-1">Biometric Device Verification</h2>
+          <p class="text-muted small mb-0">
+            Your Face ID or Fingerprint never leaves your device. MediVault only saves a cryptographic passkey to verify your approval.
+          </p>
         </div>
+        <span class="badge bg-primary-subtle text-primary px-3 py-2">
+          {{ passkeys|length }} Registered
+        </span>
       </div>
-      <p class="text-muted">MediVault asks your device to verify you before Admin doctor approvals and prescription edits. Your fingerprint or face data stays on your device; MediVault stores only the public passkey needed to verify its cryptographic response.</p>
-      <p class="small text-muted">A compatible device may use a fingerprint, face scan, or its screen lock PIN. The exact prompt is controlled by your device and browser.</p>
 
       {% if passkeys %}
-      <div class="alert alert-success py-2 small"><i class="bi bi-check-circle me-1"></i> A passkey is set up for this account.</div>
+      <div class="alert alert-success py-2 small">
+        <i class="bi bi-check-circle-fill me-1"></i>
+        Biometric verification is active ({{ face_id_count }} Face ID · {{ fingerprint_count }} Fingerprint).
+      </div>
       {% else %}
-      <div class="alert alert-warning py-2 small">Set up a passkey on the device you will use to approve doctors or edit prescriptions. Sensitive changes are blocked until setup is complete.</div>
+      <div class="alert alert-warning py-2 small">
+        <i class="bi bi-shield-exclamation me-1"></i>
+        No biometric method set up yet. Enter your current password below and choose <strong>Face ID</strong> or <strong>Fingerprint</strong>.
+      </div>
       {% endif %}
 
-      <form id="passkeySetupForm" method="POST" action="{{ url_for('auth.passkey_registration_options') }}">
+      <form id="passkeySetupForm" method="POST" action="{{ url_for('auth.passkey_registration_options') }}" class="mt-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <label class="form-label" for="passkey-current-password">Current password</label>
-        <input id="passkey-current-password" name="current_password" type="password" class="form-control mb-3" autocomplete="current-password" required />
-        <button type="submit" class="btn btn-mv-primary" data-no-loading="1">
-          <i class="bi bi-fingerprint me-1"></i> Set up device passkey
-        </button>
-        <div id="passkey-setup-error" class="small text-danger mt-2" role="alert"></div>
-      </form>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="passkey-current-password">Confirm Current Password</label>
+          <input id="passkey-current-password" name="current_password" type="password" class="form-control" placeholder="Enter your account password" autocomplete="current-password" required />
+        </div>
 
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between">
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="mv-stat-icon bg-info-subtle text-info-emphasis"><i class="bi bi-person-bounding-box fs-4"></i></span>
+                <div>
+                  <div class="fw-bold">Face ID</div>
+                  <div class="text-muted small">Apple Face ID, Windows Hello Face, or Android Face Unlock</div>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-mv-teal w-100" data-no-loading="1" data-biometric-method="face_id">
+                <i class="bi bi-person-bounding-box me-1"></i> Set up Face ID
+              </button>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between">
+              <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="mv-stat-icon bg-primary-subtle text-primary"><i class="bi bi-fingerprint fs-4"></i></span>
+                <div>
+                  <div class="fw-bold">Fingerprint</div>
+                  <div class="text-muted small">Touch ID, Windows Hello Fingerprint, or Android Fingerprint</div>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-mv-primary w-100" data-no-loading="1" data-biometric-method="fingerprint">
+                <i class="bi bi-fingerprint me-1"></i> Set up Fingerprint
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="passkey-setup-error" class="small text-danger mt-3" role="alert"></div>
+      </form>
+    </section>
+  </div>
+
+  <div class="col-lg-4">
+    <section class="mv-card p-4 h-100">
+      <h3 class="h6 fw-bold mb-3">Registered Biometrics ({{ passkeys|length }})</h3>
       {% if passkeys %}
-      <div class="mt-4">
-        <h3 class="h6 fw-bold">Registered device credentials</h3>
-        <ul class="small text-muted mb-0">
-          {% for passkey in passkeys %}
-          <li>Passkey added {{ passkey.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</li>
-          {% endfor %}
-        </ul>
+      <div class="list-group list-group-flush">
+        {% for passkey in passkeys %}
+        <div class="list-group-item px-0 d-flex align-items-center justify-content-between gap-2">
+          <div class="d-flex align-items-center gap-2">
+            {% if passkey.auth_method == 'face_id' %}
+              <i class="bi bi-person-bounding-box text-mv-teal fs-5"></i>
+            {% else %}
+              <i class="bi bi-fingerprint text-mv-primary fs-5"></i>
+            {% endif %}
+            <div>
+              <div class="fw-semibold small">{{ passkey.label or ('Face ID' if passkey.auth_method == 'face_id' else 'Fingerprint') }}</div>
+              <div class="text-muted" style="font-size: 0.75rem;">Added {{ format_dt_local(passkey.created_at) }} {{ tz_abbr }}</div>
+            </div>
+          </div>
+          <span class="badge bg-success-subtle text-success-emphasis">Active</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted small">
+        <i class="bi bi-shield-lock fs-2 d-block mb-2 opacity-50"></i>
+        No Face ID or Fingerprint registered yet.
       </div>
       {% endif %}
     </section>
