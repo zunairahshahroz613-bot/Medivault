@@ -39,6 +39,7 @@ from app.services.medication_service import (
     sync_prescription_schedules,
 )
 from app.services.security import role_required, save_report_file
+from app.services.step_up import consume_step_up_grant
 from app.services.shift_service import (
     WEEKDAY_NAMES,
     get_doctor_duty_status,
@@ -396,6 +397,8 @@ def edit_prescription(rx_id: int):
     rx = db.session.get(Prescription, rx_id)
     if not rx:
         abort(404)
+    if not current_user.doctor_profile or rx.doctor_id != current_user.doctor_profile.id:
+        abort(403)
 
     if request.method == "POST":
         medicine = (request.form.get("medicine_name") or "").strip()
@@ -427,6 +430,14 @@ def edit_prescription(rx_id: int):
             admin_times = _extract_admin_times_from_form(request.form, frequency)
         except ValueError as exc:
             flash(f"Invalid schedule values: {exc}", "danger")
+            return redirect(url_for("doctor.edit_prescription", rx_id=rx.id))
+
+        if not consume_step_up_grant(
+            current_user.id,
+            f"doctor:edit-prescription:{rx.id}",
+            request.form.get("webauthn_grant", ""),
+        ):
+            flash("Confirm this prescription change with your registered device passkey first.", "danger")
             return redirect(url_for("doctor.edit_prescription", rx_id=rx.id))
 
         # Snapshot previous prescription version before modifying

@@ -7,8 +7,9 @@
 <div class="row g-4">
   <div class="col-lg-7">
     <div class="mv-card p-4">
-      <form method="POST" action="{{ url_for('admin.edit_medication', rx_id=rx.id) }}">
+      <form method="POST" action="{{ url_for('admin.edit_medication', rx_id=rx.id) }}" class="webauthn-protected-form" data-stepup-purpose="admin:edit-prescription:{{ rx.id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="webauthn_grant" value="" />
         <div class="row g-3">
           <div class="col-md-6">
             <label class="form-label small fw-semibold">Medicine Name *</label>
@@ -52,9 +53,10 @@
           </div>
         </div>
         <div class="mt-4 d-flex gap-2">
-          <button type="submit" class="btn btn-mv-primary">Save &amp; Sync Patient Schedule</button>
+          <button type="submit" class="btn btn-mv-primary" data-no-loading="1"><i class="bi bi-fingerprint me-1"></i> Confirm with fingerprint &amp; save</button>
           <a href="{{ url_for('admin.medications') }}" class="btn btn-outline-secondary">Cancel</a>
         </div>
+        <div class="webauthn-stepup-error small text-danger mt-2" role="alert"></div>
       </form>
     </div>
   </div>

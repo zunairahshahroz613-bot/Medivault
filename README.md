@@ -82,6 +82,8 @@ This repository includes a Render Blueprint ([render.yaml](render.yaml)), Gunico
      - `ADMIN_SETUP_TOKEN=<random invitation code of at least 32 characters>`
 4. Open the Admin sign-in page. While `ADMIN_SETUP_TOKEN` is configured, it shows **Create an Admin account**. Share the code only with people you intend to grant administrator access. Each person signs up with their own email and password (at least 12 characters). Remove `ADMIN_SETUP_TOKEN` from Render when you want to close Admin signup.
 
+   Admins and approved Doctors must each sign in and open **Security & Passkeys** to register a device passkey before approving a doctor or editing a prescription. A compatible device may confirm with a fingerprint, face scan, or screen-lock PIN. MediVault stores only passkey public-key data; biometric data stays on the device. If you use a custom domain, set `WEBAUTHN_RP_ID` to its hostname and `WEBAUTHN_ORIGIN` to its full HTTPS origin in Render.
+
    On a paid Render plan, you can instead create the administrator in the Shell:
    ```bash
    flask --app wsgi.py create-admin

@@ -31,6 +31,7 @@ from app.services.medication_service import (
     sync_prescription_schedules,
 )
 from app.services.security import role_required
+from app.services.step_up import consume_step_up_grant
 from app.services.seed import find_demo_and_test_accounts
 from app.services.shift_service import (
     SHIFT_PRESETS,
@@ -138,6 +139,19 @@ def approve_doctor(doctor_id: int):
     doc = db.session.get(DoctorProfile, doctor_id)
     if not doc:
         abort(404)
+    if doc.approval_status != "pending":
+        flash("This doctor application is no longer pending approval.", "warning")
+        return redirect(url_for("admin.doctors"))
+    if not consume_step_up_grant(
+        current_user.id,
+        f"admin:approve-doctor:{doc.id}",
+        request.form.get("webauthn_grant", ""),
+    ):
+        flash("Confirm this approval with your registered device passkey first.", "danger")
+        next_url = request.form.get("next")
+        if next_url and next_url.startswith("/admin/"):
+            return redirect(next_url)
+        return redirect(url_for("admin.doctors"))
     doc.approval_status = "approved"
     doc.approved_by_id = current_user.id
     doc.approved_at = utcnow()
@@ -708,6 +722,14 @@ def edit_medication(rx_id: int):
             norm_times = ",".join(normalize_admin_times(times_raw, frequency))
         except ValueError as exc:
             flash(f"Invalid medication schedule: {exc}", "danger")
+            return redirect(url_for("admin.edit_medication", rx_id=rx.id))
+
+        if not consume_step_up_grant(
+            current_user.id,
+            f"admin:edit-prescription:{rx.id}",
+            request.form.get("webauthn_grant", ""),
+        ):
+            flash("Confirm this prescription change with your registered device passkey first.", "danger")
             return redirect(url_for("admin.edit_medication", rx_id=rx.id))
 
         snapshot_prescription_version(rx, actor=current_user)
