@@ -24,4 +24,7 @@
   <a class="nav-link {{ 'active' if request.endpoint == 'admin.audit_logs' }}" href="{{ url_for('admin.audit_logs') }}">
     <i class="bi bi-shield-check"></i> Audit Logs
   </a>
+  <a class="nav-link {{ 'active' if request.endpoint == 'auth.security_settings' }}" href="{{ url_for('auth.security_settings') }}">
+    <i class="bi bi-fingerprint"></i> Security &amp; Passkeys
+  </a>
 {% endblock %}

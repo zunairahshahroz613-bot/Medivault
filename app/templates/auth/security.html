@@ -1,0 +1,49 @@
+{% extends "admin/layout.html" if current_user.role == 'admin' else "doctor/layout.html" %}
+{% block title %}Security &amp; Passkeys · MediVault{% endblock %}
+{% block page_heading %}Security &amp; Passkeys{% endblock %}
+{% block page_subheading %}Set up device confirmation for sensitive actions{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <section class="mv-card p-4">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <span class="mv-stat-icon bg-info-subtle text-info-emphasis"><i class="bi bi-fingerprint fs-4"></i></span>
+        <div>
+          <h2 class="h5 fw-bold mb-1">Device passkey confirmation</h2>
+          <div class="text-muted small">Registered devices: {{ passkeys|length }}</div>
+        </div>
+      </div>
+      <p class="text-muted">MediVault asks your device to verify you before Admin doctor approvals and prescription edits. Your fingerprint or face data stays on your device; MediVault stores only the public passkey needed to verify its cryptographic response.</p>
+      <p class="small text-muted">A compatible device may use a fingerprint, face scan, or its screen lock PIN. The exact prompt is controlled by your device and browser.</p>
+
+      {% if passkeys %}
+      <div class="alert alert-success py-2 small"><i class="bi bi-check-circle me-1"></i> A passkey is set up for this account.</div>
+      {% else %}
+      <div class="alert alert-warning py-2 small">Set up a passkey on the device you will use to approve doctors or edit prescriptions. Sensitive changes are blocked until setup is complete.</div>
+      {% endif %}
+
+      <form id="passkeySetupForm" method="POST" action="{{ url_for('auth.passkey_registration_options') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <label class="form-label" for="passkey-current-password">Current password</label>
+        <input id="passkey-current-password" name="current_password" type="password" class="form-control mb-3" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-mv-primary" data-no-loading="1">
+          <i class="bi bi-fingerprint me-1"></i> Set up device passkey
+        </button>
+        <div id="passkey-setup-error" class="small text-danger mt-2" role="alert"></div>
+      </form>
+
+      {% if passkeys %}
+      <div class="mt-4">
+        <h3 class="h6 fw-bold">Registered device credentials</h3>
+        <ul class="small text-muted mb-0">
+          {% for passkey in passkeys %}
+          <li>Passkey added {{ passkey.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

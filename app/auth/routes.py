@@ -1,13 +1,29 @@
 import hmac
+import time
 
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from app import limiter
 from app.auth import auth_bp
 from app.auth.forms import AdminSetupForm, LoginForm, RegisterForm
-from app.models import DoctorProfile, PatientProfile, User, db
+from app.models import DoctorProfile, PatientProfile, User, UserPasskey, db
 from app.services.audit import record_audit
 from app.services.patient_id import generate_next_patient_uid
+from app.services.step_up import issue_step_up_grant, purpose_is_allowed
+from webauthn import (
+    base64url_to_bytes,
+    generate_authentication_options,
+    generate_registration_options,
+    verify_authentication_response,
+    verify_registration_response,
+)
+from webauthn.helpers import bytes_to_base64url, options_to_json
+from webauthn.helpers.structs import (
+    AuthenticatorAttachment,
+    AuthenticatorSelectionCriteria,
+    PublicKeyCredentialDescriptor,
+    UserVerificationRequirement,
+)
 
 PORTAL_META = {
     "patient": {
@@ -94,6 +110,188 @@ def redirect_for_user(user: User):
     if user.role == "admin":
         return redirect(url_for("admin.dashboard"))
     return redirect(url_for("auth.login"))
+
+
+def _webauthn_origin_and_rp_id():
+    origin = current_app.config.get("WEBAUTHN_ORIGIN") or request.host_url.rstrip("/")
+    rp_id = current_app.config.get("WEBAUTHN_RP_ID") or request.host.split(":", 1)[0]
+    return origin, rp_id
+
+
+def _pending_webauthn(flow: str):
+    pending = session.pop("_webauthn_pending", None)
+    if (
+        not pending
+        or pending.get("flow") != flow
+        or pending.get("user_id") != current_user.id
+        or pending.get("expires_at", 0) < int(time.time())
+    ):
+        return None
+    return pending
+
+
+@auth_bp.route("/security", methods=["GET"])
+@login_required
+def security_settings():
+    if current_user.role not in ("admin", "doctor"):
+        abort(403)
+    passkeys = UserPasskey.query.filter_by(user_id=current_user.id).order_by(UserPasskey.created_at.asc()).all()
+    return render_template("auth/security.html", passkeys=passkeys)
+
+
+@auth_bp.route("/passkeys/register/options", methods=["POST"])
+@login_required
+@limiter.limit("10 per hour")
+def passkey_registration_options():
+    if current_user.role not in ("admin", "doctor"):
+        abort(403)
+    payload = request.get_json(silent=True) or {}
+    password = payload.get("password", "")
+    if not isinstance(password, str) or not current_user.check_password(password):
+        return jsonify(error="Enter your current password to set up a passkey."), 403
+
+    origin, rp_id = _webauthn_origin_and_rp_id()
+    existing = UserPasskey.query.filter_by(user_id=current_user.id).all()
+    options = generate_registration_options(
+        rp_id=rp_id,
+        rp_name="MediVault",
+        user_id=str(current_user.id).encode("utf-8"),
+        user_name=current_user.email,
+        user_display_name=current_user.full_name,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            authenticator_attachment=AuthenticatorAttachment.PLATFORM,
+            user_verification=UserVerificationRequirement.REQUIRED,
+        ),
+        exclude_credentials=[
+            PublicKeyCredentialDescriptor(id=base64url_to_bytes(item.credential_id))
+            for item in existing
+        ],
+    )
+    session["_webauthn_pending"] = {
+        "flow": "register",
+        "user_id": current_user.id,
+        "challenge": bytes_to_base64url(options.challenge),
+        "expires_at": int(time.time()) + 120,
+        "origin": origin,
+        "rp_id": rp_id,
+    }
+    return current_app.response_class(options_to_json(options), mimetype="application/json")
+
+
+@auth_bp.route("/passkeys/register/verify", methods=["POST"])
+@login_required
+@limiter.limit("10 per hour")
+def passkey_registration_verify():
+    if current_user.role not in ("admin", "doctor"):
+        abort(403)
+    pending = _pending_webauthn("register")
+    credential = request.get_json(silent=True)
+    if not pending or not isinstance(credential, dict):
+        return jsonify(error="Passkey setup expired. Start again."), 400
+    try:
+        verification = verify_registration_response(
+            credential=credential,
+            expected_challenge=base64url_to_bytes(pending["challenge"]),
+            expected_origin=pending["origin"],
+            expected_rp_id=pending["rp_id"],
+            require_user_verification=True,
+        )
+        credential_id = bytes_to_base64url(verification.credential_id)
+        if UserPasskey.query.filter_by(credential_id=credential_id).first():
+            return jsonify(error="This passkey is already registered."), 409
+        passkey = UserPasskey(
+            user_id=current_user.id,
+            credential_id=credential_id,
+            credential_public_key=bytes_to_base64url(verification.credential_public_key),
+            sign_count=verification.sign_count,
+        )
+        db.session.add(passkey)
+        record_audit(
+            "PASSKEY_REGISTERED",
+            "user",
+            current_user.id,
+            "User registered a platform passkey for sensitive action confirmation.",
+        )
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Passkey registration verification failed")
+        return jsonify(error="The device could not register this passkey. Try again on a supported device and browser."), 400
+    return jsonify(ok=True)
+
+
+@auth_bp.route("/passkeys/step-up/options", methods=["POST"])
+@login_required
+@limiter.limit("30 per minute")
+def passkey_step_up_options():
+    payload = request.get_json(silent=True) or {}
+    purpose = payload.get("purpose", "")
+    if not isinstance(purpose, str) or len(purpose) > 120 or not purpose_is_allowed(current_user, purpose):
+        abort(403)
+    passkeys = UserPasskey.query.filter_by(user_id=current_user.id).all()
+    if not passkeys:
+        return jsonify(error="Set up a passkey in Security Settings before continuing."), 409
+    origin, rp_id = _webauthn_origin_and_rp_id()
+    options = generate_authentication_options(
+        rp_id=rp_id,
+        allow_credentials=[
+            PublicKeyCredentialDescriptor(id=base64url_to_bytes(item.credential_id))
+            for item in passkeys
+        ],
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    session["_webauthn_pending"] = {
+        "flow": "step-up",
+        "user_id": current_user.id,
+        "challenge": bytes_to_base64url(options.challenge),
+        "purpose": purpose,
+        "expires_at": int(time.time()) + 120,
+        "origin": origin,
+        "rp_id": rp_id,
+    }
+    return current_app.response_class(options_to_json(options), mimetype="application/json")
+
+
+@auth_bp.route("/passkeys/step-up/verify", methods=["POST"])
+@login_required
+@limiter.limit("30 per minute")
+def passkey_step_up_verify():
+    pending = _pending_webauthn("step-up")
+    credential = request.get_json(silent=True)
+    if not pending or not isinstance(credential, dict):
+        return jsonify(error="Biometric confirmation expired. Try again."), 400
+    purpose = pending.get("purpose", "")
+    if not purpose_is_allowed(current_user, purpose):
+        abort(403)
+    credential_id = credential.get("id")
+    passkey = UserPasskey.query.filter_by(
+        user_id=current_user.id, credential_id=credential_id
+    ).first()
+    if not passkey:
+        return jsonify(error="This device is not registered for your account."), 403
+    try:
+        verification = verify_authentication_response(
+            credential=credential,
+            expected_challenge=base64url_to_bytes(pending["challenge"]),
+            expected_origin=pending["origin"],
+            expected_rp_id=pending["rp_id"],
+            credential_public_key=base64url_to_bytes(passkey.credential_public_key),
+            credential_current_sign_count=passkey.sign_count,
+            require_user_verification=True,
+        )
+        passkey.sign_count = verification.new_sign_count
+        record_audit(
+            "PASSKEY_STEP_UP_CONFIRMED",
+            "security_action",
+            current_user.id,
+            f"Passkey user verification succeeded for {purpose}.",
+        )
+        token = issue_step_up_grant(current_user.id, purpose)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Passkey step-up verification failed")
+        return jsonify(error="Biometric confirmation could not be verified. Nothing was changed."), 400
+    return jsonify(ok=True, grant=token)
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])

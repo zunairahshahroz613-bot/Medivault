@@ -55,6 +55,30 @@ class User(UserMixin, db.Model):
         return self.account_status in ("active", "pending")
 
 
+class UserPasskey(db.Model):
+    """Public WebAuthn credential data; biometric templates stay on the user's device."""
+    __tablename__ = "user_passkeys"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    credential_id = db.Column(db.String(1024), nullable=False, unique=True)
+    credential_public_key = db.Column(db.Text, nullable=False)
+    sign_count = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+
+class StepUpGrant(db.Model):
+    """Single-use, short-lived authorization for one sensitive form submission."""
+    __tablename__ = "step_up_grants"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    purpose = db.Column(db.String(120), nullable=False)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    consumed_at = db.Column(db.DateTime, nullable=True)
+
+
 class PatientProfile(db.Model):
     __tablename__ = "patient_profiles"
 

@@ -79,6 +79,11 @@ class Config:
     # Admin signup is available only while the operator-provisioned invite code is set.
     ADMIN_SETUP_TOKEN = os.environ.get("ADMIN_SETUP_TOKEN", "").strip()
 
+    # WebAuthn origins default to the current HTTPS host; set explicit values if using a custom domain.
+    WEBAUTHN_ORIGIN = os.environ.get("WEBAUTHN_ORIGIN", "").strip() or None
+    WEBAUTHN_RP_ID = os.environ.get("WEBAUTHN_RP_ID", "").strip() or None
+    WEBAUTHN_GRANT_TTL_SECONDS = 120
+
     # Secure file uploads
     UPLOAD_FOLDER = str(
         Path(os.environ.get("UPLOAD_FOLDER", BASE_DIR / "instance" / "uploads")).resolve()
