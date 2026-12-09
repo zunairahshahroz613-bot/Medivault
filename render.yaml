@@ -17,8 +17,6 @@ services:
         fromDatabase:
           name: medivault-db
           property: connectionString
-      - key: ADMIN_SETUP_EMAIL
-        sync: false
       - key: ADMIN_SETUP_TOKEN
         sync: false
       - key: SESSION_COOKIE_SECURE

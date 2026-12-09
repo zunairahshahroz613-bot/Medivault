@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Create First Admin · MediVault{% endblock %}
+{% block title %}Create Admin Account · MediVault{% endblock %}
 
 {% block auth_content %}
 <div class="mv-auth-bg">
   <div class="mv-auth-card p-4 p-md-5 mx-auto" style="max-width: 620px;">
     <div class="mb-4">
-      <span class="badge bg-primary-subtle text-primary mb-2">One-time setup</span>
-      <h1 class="h3 fw-bold">Create the first Admin account</h1>
-      <p class="text-muted small mb-0">This page closes after the first Admin is created. Use the setup code configured by the MediVault operator.</p>
+      <span class="badge bg-primary-subtle text-primary mb-2">Invitation required</span>
+      <h1 class="h3 fw-bold">Create an Admin account</h1>
+      <p class="text-muted small mb-0">Use the Admin invitation code provided by the MediVault operator. Each invited Admin should create a separate account with their own email and password.</p>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -33,7 +33,7 @@
       <div class="mb-3">
         <label for="setup_code" class="form-label fw-semibold small">{{ form.setup_code.label.text }}</label>
         {{ form.setup_code(class="form-control", id="setup_code", autocomplete="off") }}
-        <div class="form-text">This code is separate from your Admin password.</div>
+        <div class="form-text">This invitation code is separate from your Admin password.</div>
         {% for err in form.setup_code.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
       </div>
       <div class="mb-3">
@@ -46,7 +46,7 @@
         {{ form.confirm_password(class="form-control", id="confirm_password", autocomplete="new-password") }}
         {% for err in form.confirm_password.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
       </div>
-      <button type="submit" class="btn btn-mv-primary w-100 py-2">Create First Admin Account</button>
+      <button type="submit" class="btn btn-mv-primary w-100 py-2">Create Admin Account</button>
     </form>
 
     <div class="mt-4 text-center small">
